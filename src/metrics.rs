@@ -49,6 +49,23 @@ fn usage(v: &Value) -> Option<f64> {
     ratio(used.parse().ok()?, total.parse().ok()?)
 }
 
+fn client_name(host: &Value) -> Option<String> {
+    ["name", "hostname"].into_iter().find_map(|field| {
+        let value = host[field].as_str()?.trim();
+        if value.parse::<std::net::IpAddr>().is_ok() || value.parse::<MacAddress>().is_ok() {
+            return None;
+        }
+        // DHCP names come from clients. Keep the display label short and single-line.
+        let name: String = value
+            .chars()
+            .filter(|c| c.is_alphanumeric() || " ._+-()'".contains(*c))
+            .take(48)
+            .collect();
+        let name = name.trim();
+        (!name.is_empty()).then(|| name.to_owned())
+    })
+}
+
 fn memory(s: &Value) -> Option<f64> {
     // Keenetic's displayed usage excludes buffers and cache.
     usage(&s["memory"]).or_else(|| {
@@ -63,7 +80,11 @@ fn memory(s: &Value) -> Option<f64> {
 
 // Prometheus requires all samples of the same family to be contiguous.
 #[derive(Default)]
-pub struct Metrics(BTreeMap<&'static str, String>);
+pub struct Metrics {
+    families: BTreeMap<&'static str, String>,
+    pub failed: Vec<&'static str>,
+    pub client_names: bool,
+}
 
 impl Metrics {
     fn add(
@@ -73,7 +94,7 @@ impl Metrics {
         labels: &[(&str, &str)],
         value: impl Display,
     ) {
-        let out = self.0.entry(name).or_insert_with(|| {
+        let out = self.families.entry(name).or_insert_with(|| {
             let kind = if name.ends_with("_total") {
                 "counter"
             } else {
@@ -100,12 +121,12 @@ impl Metrics {
     }
 
     pub fn finish(self) -> String {
-        self.0.into_values().collect()
+        self.families.into_values().collect()
     }
 
     pub fn collect(
         &mut self,
-        name: &str,
+        name: &'static str,
         data: Option<Value>,
         parse: fn(&mut Self, &Value) -> bool,
     ) {
@@ -116,6 +137,9 @@ impl Metrics {
             }
             valid
         });
+        if !ok {
+            self.failed.push(name);
+        }
         self.add(
             "scrape_success",
             "Whether the RCI collector succeeded.",
@@ -296,6 +320,7 @@ impl Metrics {
             return false;
         }
         let mut count = 0;
+        let mut names = BTreeMap::<String, Vec<String>>::new();
         for (mac, (active, host)) in clients {
             let mac = mac.to_string();
             let labels = &[("mac", mac.as_str())];
@@ -306,6 +331,11 @@ impl Metrics {
                     labels,
                     u8::from(active),
                 );
+                if self.client_names
+                    && let Some(name) = client_name(host)
+                {
+                    names.entry(name).or_default().push(mac.clone());
+                }
             }
             if !active {
                 continue;
@@ -372,6 +402,22 @@ impl Metrics {
                     "client_wifi_info",
                     "Access point serving the client.",
                     &[("mac", &mac), ("ap", ap)],
+                    1,
+                );
+            }
+        }
+        // Keep mutable names off counters so a rename never resets traffic history.
+        for (name, devices) in names {
+            for mac in &devices {
+                let display = if devices.len() > 1 {
+                    format!("{name} · {}", mac[9..].replace(':', ""))
+                } else {
+                    name.clone()
+                };
+                self.add(
+                    "client_info",
+                    "Display name from the router or DHCP.",
+                    &[("mac", mac), ("device", &display)],
                     1,
                 );
             }

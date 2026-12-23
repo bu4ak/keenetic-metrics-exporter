@@ -1,7 +1,7 @@
 # Keenetic Metrics Exporter
 
 [![CI](https://github.com/bu4ak/keenetic-metrics-exporter/actions/workflows/ci.yml/badge.svg)](https://github.com/bu4ak/keenetic-metrics-exporter/actions/workflows/ci.yml)
-[Русская инструкция](README.ru.md) · [Grafana dashboard](grafana.json) · [MIT](LICENSE)
+[Quick start](#quick-start) · [Русская инструкция](README.ru.md) · [Grafana dashboard](grafana.json) · [MIT](LICENSE)
 
 Monitor a Keenetic router with Prometheus and Grafana. Track internet outages, WAN traffic, connected devices, CPU, memory and Wi-Fi temperature.
 
@@ -34,68 +34,50 @@ Each request triggers six parallel reads from the router. Refreshing Grafana onl
 Available fields depend on the firmware. The [RCI client](https://github.com/hexqnt/keenetic-rci) targets KeeneticOS 5.0 and later.
 Client counters can include LAN traffic. Use the WAN counters for internet usage.
 
-## Run with Docker
+## Quick start
 
-Create a dedicated `monitoring` account with web configurator access and read-only settings. Leave SSH and Telnet disabled for this account.
-Build the image from the repository root.
+Use a computer on the router's LAN with Bash, Git and local Docker. Nothing runs on the router.
 
-```sh
-docker build -t keenetic-metrics-exporter:local .
-```
+### 1. Create a read-only account
 
-Alternatively, download the AMD64 or ARM64 archive from a successful [master build](https://github.com/bu4ak/keenetic-metrics-exporter/actions/workflows/ci.yml?query=branch%3Amaster).
-Run this command in the download directory.
+Open the router's local web interface. Under **Management → Users and Access → Local Users and Services**, choose **Create user**.
+Use the username `monitoring` and generate a password. The exporter uses a local account, so you can skip API tokens.
 
-```sh
-docker load -i "keenetic-metrics-exporter-linux-$(docker version --format '{{.Server.Arch}}').tar.gz"
-```
+| Router permission | Setting |
+| --- | --- |
+| Web interface (web configurator) | **On** |
+| Read-only access to system settings (prohibit saving changes) | **On** |
+| Command line (SSH and Telnet), limited administrator, other services | **Off** |
 
-Save the password as a single line. Run the following commands as a non-root user in Bash or Zsh.
+Save the account. Reopen it and check both permissions. Some firmware versions group web users under administrators.
+The exporter checks access by reading data. It never tests write access.
+If the options differ, check the [Keenetic user guide](https://support.keenetic.com/hopper/kn-3811/en/18476-device-user-management--changing-the-admin-password-.html).
+Keep remote management disabled. Never give the exporter your admin password.
 
-```sh
-(
-  umask 077
-  mkdir -p "$HOME/.config/keenetic-metrics-exporter" || exit 1
-  printf 'Password for monitoring → '
-  IFS= read -rs password || exit 1
-  printf '\n'
-  test -n "$password" || exit 1
-  file="$HOME/.config/keenetic-metrics-exporter/password"
-  touch "$file" && chmod 600 "$file" || exit 1
-  printf '%s' "$password" > "$file"
-)
-```
+### 2. Run the exporter
 
-Set `KEENETIC_URL` to the router's address. Prefer trusted HTTPS. Use HTTP only on a trusted LAN.
+Use your router's local URL. Prefer trusted HTTPS. Use HTTP only on a trusted LAN.
+For PPPoE, prefix the last command with `KEENETIC_WAN=PPPoE0` if that is your active interface.
 
 ```sh
-docker run -d --name keenetic-metrics-exporter --restart unless-stopped \
-  --user "$(id -u):$(id -g)" --read-only --cap-drop=ALL \
-  --security-opt=no-new-privileges --log-driver local \
-  --mount "type=bind,src=$HOME/.config/keenetic-metrics-exporter/password,dst=/run/secrets/keenetic,readonly" \
-  -e KEENETIC_PASSWORD_FILE=/run/secrets/keenetic \
-  -e KEENETIC_URL=http://192.168.1.1 \
-  -p 127.0.0.1:9709:9709 keenetic-metrics-exporter:local
+git clone --depth 1 --branch v0.1.0 https://github.com/bu4ak/keenetic-metrics-exporter.git
+cd keenetic-metrics-exporter
+bash setup.sh http://192.168.1.1
 ```
 
-For routers requiring [NDW4](https://github.com/Eralde/rci-tools/blob/master/docs/AUTH.md), add `-e KEENETIC_AUTH=ndw4` before the image name.
-This mode checks the router's signature at `/auth` and never falls back to NDW2.
-The default is `ndw2` for compatibility. A failed NDW4 login pauses login attempts for five minutes.
+[setup.sh](setup.sh) prompts for the `monitoring` password without echoing it. It detects NDW4 or NDW2 and checks all six collectors.
+On success it prints `6/6 collectors passed` and starts a container on `127.0.0.1:9709`.
+The password stays in `~/.config/keenetic-metrics-exporter/password` with mode `0600`. The container mounts it read-only.
 
-Override `KEENETIC_USER` or `KEENETIC_WAN` if your router uses a different username or WAN interface.
-The default WAN is `ISP`. For a private CA, mount its PEM file and set `SSL_CERT_FILE` to its container path.
+**Optional device names.** Prefix the setup command with `KEENETIC_CLIENT_NAMES=1` to store router names and DHCP hostnames in metrics.
+Grafana prefers the registered name. It falls back to the DHCP hostname, then a short device ID.
+Names follow the latest sample in the selected period. Renaming a device keeps its traffic history under the same MAC.
+By default the dashboard uses short IDs. Raw metrics always include MAC addresses.
+[Preview the device panels with synthetic data](docs/assets/img/devices.png).
 
-## Scrape and visualize
+### 3. Connect Prometheus and Grafana
 
-```sh
-curl -fsS http://127.0.0.1:9709/metrics | awk '/^keenetic_scrape_success/'
-```
-
-Each of the six collectors reports `1` on success. A failed collector reports `0` while the others keep returning data.
-The exporter runs the six requests concurrently with an eight-second timeout. Overlapping scrapes receive HTTP 503.
-
-Restrict access to Prometheus. The unauthenticated endpoint exposes client MAC addresses.
-Add this job to Prometheus on the same host.
+Add the following job to Prometheus on the same host.
 
 ```yaml
 scrape_configs:
@@ -106,14 +88,61 @@ scrape_configs:
       - targets: ["127.0.0.1:9709"]
 ```
 
-For containerized Prometheus, use a shared Docker network and target `keenetic-metrics-exporter:9709`. Omit the port mapping.
+For Prometheus in Docker, connect the exporter to the same user-defined network with `docker network connect NETWORK keenetic-metrics-exporter`.
+Replace `NETWORK` with that network's name and set the target to `keenetic-metrics-exporter:9709`.
+Keep the unauthenticated metrics endpoint private.
 
-Import [grafana.json](grafana.json) into Grafana. Select your Prometheus data source and match its scrape interval to the `keenetic` job.
+Reload Prometheus. Import [grafana.json](grafana.json) into Grafana. Select your Prometheus data source and set its scrape interval to `60s`.
+Allow a few minutes for the first rates.
 
-- **Router** selects the monitored instance. **Device** filters only the **Devices and traffic** section.
+- **Router** selects the monitored instance. **Device** filters only **Devices and traffic**.
 - **Availability** separates internet checks from router polling. Gray means the status is unknown.
 - **Downloaded** and **Uploaded** show rolling 24-hour totals. A new installation shows only the traffic recorded so far.
 - **Wi-Fi temperature** tracks the hottest radio. The 70 °C and 80 °C bands are visual guides. They trigger no alerts.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Cannot reach `/auth` or a redirect | Use the final local web interface URL, including its scheme and port. Check the HTTPS certificate. |
+| Login rejected or access denied | Try signing in as `monitoring` in a private browser window. Check web access and the password. Keep SSH disabled. |
+| Only `wan` fails or traffic looks wrong | Check the active WAN interface. For PPPoE, try `KEENETIC_WAN=PPPoE0 bash setup.sh http://192.168.1.1` on a fresh install. |
+| Empty graphs | Check the `keenetic` target in Prometheus and run `docker logs --tail 30 keenetic-metrics-exporter`. |
+| Container or password file already exists | Setup preserves both. Use the manual check below to diagnose an existing installation. |
+
+<details>
+<summary>Manual check, Docker options and local builds</summary>
+
+Mount a file containing a single password line with mode `0600`. Use a regular user with Docker access.
+Edit the URL and add `-e KEENETIC_WAN=PPPoE0` if needed.
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" --read-only --cap-drop=ALL \
+  --security-opt=no-new-privileges \
+  --mount "type=bind,src=$HOME/.config/keenetic-metrics-exporter/password,dst=/run/secrets/keenetic,readonly" \
+  -e KEENETIC_PASSWORD_FILE=/run/secrets/keenetic \
+  -e KEENETIC_URL=http://192.168.1.1 \
+  ghcr.io/bu4ak/keenetic-metrics-exporter:0.1.0 --check
+```
+
+`--check` reads all six sections once and exits. On success it prints `KEENETIC_AUTH=ndw4` or `KEENETIC_AUTH=ndw2`.
+For a persistent container, remove `--check` and replace `--rm` with `-d --restart unless-stopped --name keenetic-metrics-exporter -p 127.0.0.1:9709:9709`.
+Pass the printed setting with `-e` before the image name.
+
+- Manual runs default to `ndw2`. [NDW4](https://github.com/Eralde/rci-tools/blob/master/docs/AUTH.md) verifies the router's signature. A failed NDW4 login pauses logins for five minutes. It never falls back to NDW2.
+- Override the default account and interface with `KEENETIC_USER` and `KEENETIC_WAN`. Defaults are `monitoring` and `ISP`.
+- For a private CA, mount its PEM file read-only and set `SSL_CERT_FILE` to its container path.
+- Each collector reports `keenetic_scrape_success` as 1 or 0. Successful collectors still return data when another fails.
+- Requests time out after eight seconds. Overlapping scrapes receive HTTP 503.
+
+To build from source, run these commands from the repository root.
+
+```sh
+docker build -t keenetic-metrics-exporter:local .
+KEENETIC_IMAGE=keenetic-metrics-exporter:local bash setup.sh http://192.168.1.1
+```
+
+</details>
 
 ## Builds
 

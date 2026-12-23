@@ -23,6 +23,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked --all-targets
+      - run: shellcheck setup.sh
       - name: Check Grafana timeline pagination
         run: |
           jq -e '
@@ -46,6 +47,14 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -t keenetic-metrics-exporter:local .
+      - name: Reject an unreachable router during setup
+        run: |
+          if docker run --rm --network none \
+            -e KEENETIC_URL=http://127.0.0.1:1 -e KEENETIC_PASSWORD=unused \
+            keenetic-metrics-exporter:local --check 2>check.log; then
+            exit 1
+          fi
+          awk '/cannot reach \/auth/ {ok=1} END {exit !ok}' check.log
       - name: Check /metrics with an unreachable router
         run: |
           docker run -d --name exporter --read-only --cap-drop=ALL \

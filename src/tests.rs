@@ -12,6 +12,66 @@ fn contains(text: &str, samples: &[&str]) {
 }
 
 #[test]
+fn names_are_optional_and_do_not_change_counter_labels() {
+    let mut hosts = json!({"host":[
+        {"mac":"02:00:00:00:00:01","active":true,"name":" Kitchen TV ","hostname":"dhcp","txbytes":100},
+        {"mac":"02:00:00:00:00:02","registered":true,"name":"  ","hostname":"Лампа"},
+        {"mac":"02:00:00:00:00:03","active":true,"name":"Tablet"},
+        {"mac":"02:00:00:00:00:04","active":true,"hostname":"Tablet"},
+        {"mac":"02:00:00:00:00:05","active":true,"name":"192.0.2.1","hostname":"02:00:00:00:00:05"},
+        {"mac":"02:00:00:00:00:06","active":false,"name":"Forgotten"},
+    ]});
+    let scrape = |data: &Value, enabled| {
+        let mut m = Metrics::default();
+        m.client_names = enabled;
+        assert!(m.clients(data));
+        m.finish()
+    };
+    let ordinary = scrape(&hosts, false);
+    assert!(!ordinary.contains("client_info") && !ordinary.contains("Kitchen"));
+    let named = scrape(&hosts, true);
+    contains(
+        &named,
+        &[
+            r#"keenetic_client_info{mac="02:00:00:00:00:01",device="Kitchen TV"} 1"#,
+            r#"keenetic_client_info{mac="02:00:00:00:00:02",device="Лампа"} 1"#,
+            r#"keenetic_client_info{mac="02:00:00:00:00:03",device="Tablet · 000003"} 1"#,
+            r#"keenetic_client_info{mac="02:00:00:00:00:04",device="Tablet · 000004"} 1"#,
+        ],
+    );
+    assert_eq!(named.matches("keenetic_client_info{").count(), 4);
+    hosts["host"][0]["name"] = json!("Office TV");
+    let renamed = scrape(&hosts, true);
+    assert!(renamed.contains("Office TV") && !renamed.contains("Kitchen TV"));
+    for text in [named, renamed] {
+        assert_eq!(
+            text.lines()
+                .filter(|l| !l.contains("keenetic_client_info"))
+                .collect::<Vec<_>>(),
+            ordinary.lines().collect::<Vec<_>>()
+        );
+    }
+}
+
+#[tokio::test]
+async fn setup_detects_advertised_auth_without_trying_a_password() {
+    let router = Router::new().route(
+        "/auth",
+        get(|| async {
+            (
+                StatusCode::UNAUTHORIZED,
+                [("x-ndm-realm", "demo"), ("x-ndm-challenge", "test")],
+            )
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(axum::serve(listener, router).into_future());
+    assert_eq!(ndw4::detect(&url).await.unwrap(), "ndw2");
+    assert!(ndw4::detect(&format!("{url}/wrong-path")).await.is_err());
+}
+
+#[test]
 fn one_bad_field_does_not_hide_other_clients_or_counters() {
     let mut m = Metrics::default();
     let data = json!({"host":[
@@ -178,6 +238,7 @@ async fn independent_rci_requests_and_backpressure() {
     let state = Arc::new(Mutex::new(Exporter {
         client: Client::Ndw2(client),
         wan: "GigabitEthernet0/Vlan2".parse().unwrap(),
+        client_names: false,
     }));
     let busy = state.lock().await;
     assert_eq!(
@@ -185,7 +246,7 @@ async fn independent_rci_requests_and_backpressure() {
         StatusCode::SERVICE_UNAVAILABLE
     );
     drop(busy);
-    let response = metrics(State(state)).await.into_response();
+    let response = metrics(State(state.clone())).await.into_response();
     assert_eq!(response.status(), StatusCode::OK);
     let body = to_bytes(response.into_body(), 16384).await.unwrap();
     let text = std::str::from_utf8(&body).unwrap();
@@ -203,4 +264,6 @@ async fn independent_rci_requests_and_backpressure() {
     );
     assert_eq!(text.matches("keenetic_scrape_success{").count(), 6);
     assert!(!text.contains("keenetic_router_info"));
+    let err = state.lock().await.check().await.unwrap_err();
+    assert!(err.contains("version") && !err.contains("keenetic_clients"));
 }

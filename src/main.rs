@@ -26,6 +26,7 @@ enum Client {
 struct Exporter {
     client: Client,
     wan: InterfaceId,
+    client_names: bool,
 }
 
 impl Exporter {
@@ -45,20 +46,34 @@ impl Exporter {
                     } else {
                         client.get_with_query(&endpoint, query).await
                     }
-                    .map_err(|e| e.to_string())
+                    .map_err(|e| match e {
+                        keenetic_rci::Error::Authentication(_) => {
+                            "login failed, check the account and web interface access"
+                        }
+                        keenetic_rci::Error::Transport(_) => {
+                            "cannot reach the router, check the URL and HTTPS certificate"
+                        }
+                        keenetic_rci::Error::Http(ref error)
+                            if error.status() == StatusCode::FORBIDDEN =>
+                        {
+                            "RCI access denied, check web interface permissions"
+                        }
+                        _ => "invalid or unsuccessful RCI response",
+                    })
                 }
-                Client::Ndw4(session) => session.read(path, query).await.map_err(String::from),
+                Client::Ndw4(session) => session.read(path, query).await,
             }
         };
         match timeout(Duration::from_secs(8), request).await {
             Ok(Ok(reply)) => return Some(reply),
+            Ok(Err("login on cooldown")) => {}
             Ok(Err(err)) => eprintln!("{path}: {err}"),
             Err(_) => eprintln!("{path}: timed out"),
         }
         None
     }
 
-    async fn scrape(&self) -> String {
+    async fn scrape(&self) -> Metrics {
         let (system, wan, clients, internet, interfaces, version) = tokio::join!(
             self.read("show/system"),
             self.read("show/interface/stat"),
@@ -68,13 +83,29 @@ impl Exporter {
             self.read("show/version"),
         );
         let mut metrics = Metrics::default();
+        metrics.client_names = self.client_names;
         metrics.collect("system", system, Metrics::system);
         metrics.collect("wan", wan, Metrics::wan);
         metrics.collect("clients", clients, Metrics::clients);
         metrics.collect("internet", internet, Metrics::internet);
         metrics.collect("interfaces", interfaces, Metrics::interfaces);
         metrics.collect("version", version, Metrics::version);
-        metrics.finish()
+        metrics
+    }
+
+    async fn check(&self) -> Result<(), String> {
+        let failed = self.scrape().await.failed;
+        if failed.is_empty() {
+            return Ok(());
+        }
+        let hint = if failed == ["wan"] {
+            "Set KEENETIC_WAN to the active internet interface, for example PPPoE0."
+        } else if failed.len() == 6 {
+            "Check the local router URL and sign in with the monitoring account in a private browser window."
+        } else {
+            "Check web interface access and the fields available on this firmware."
+        };
+        Err(format!("Missing data from {}. {hint}", failed.join(", ")))
     }
 }
 
@@ -93,7 +124,7 @@ async fn metrics(State(state): State<Arc<Mutex<Exporter>>>) -> impl IntoResponse
             ),
             (header::CACHE_CONTROL, "no-store"),
         ],
-        exporter.scrape().await,
+        exporter.scrape().await.finish(),
     ))
 }
 
@@ -106,7 +137,9 @@ fn password() -> Result<String, Box<dyn Error>> {
             .into_string()
             .map_err(|_| "KEENETIC_PASSWORD must be UTF-8")?,
         (None, Some(path)) => {
-            let mut value = fs::read_to_string(path)?;
+            let mut value = fs::read_to_string(path).map_err(
+                |_| "cannot read KEENETIC_PASSWORD_FILE, check the mount and file permissions",
+            )?;
             if value.ends_with('\n') {
                 value.pop();
                 if value.ends_with('\r') {
@@ -125,23 +158,50 @@ fn password() -> Result<String, Box<dyn Error>> {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn Error>> {
+    let check = match env::args_os().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => false,
+        [arg] if arg == "--check" => true,
+        _ => return Err("usage: keenetic-metrics-exporter [--check]".into()),
+    };
     let url = env::var("KEENETIC_URL").map_err(|_| "KEENETIC_URL is required")?;
     let user = env::var("KEENETIC_USER").unwrap_or_else(|_| "monitoring".into());
     let password = password()?;
-    let client = match env::var("KEENETIC_AUTH").as_deref() {
-        Err(env::VarError::NotPresent) | Ok("ndw2") => Client::Ndw2(
+    let mode = env::var("KEENETIC_AUTH");
+    let mode = match mode.as_deref() {
+        Err(env::VarError::NotPresent) if check => ndw4::detect(&url).await?,
+        Err(env::VarError::NotPresent) => "ndw2",
+        Ok(v) => v,
+        _ => return Err("invalid KEENETIC_AUTH".into()),
+    };
+    let client = match mode {
+        "ndw2" => Client::Ndw2(
             KeeneticClient::builder()
                 .base_url(url)
                 .credentials(user, password)
                 .build()?,
         ),
-        Ok("ndw4") => Client::Ndw4(ndw4::Session::new(&url, user, password)?),
+        "ndw4" => Client::Ndw4(ndw4::Session::new(&url, user, password)?),
         _ => return Err("KEENETIC_AUTH must be ndw2 or ndw4".into()),
     };
     let wan = InterfaceId::new(env::var("KEENETIC_WAN").unwrap_or_else(|_| "ISP".into()))?;
+    let client_names = match env::var("KEENETIC_CLIENT_NAMES").as_deref() {
+        Err(env::VarError::NotPresent) | Ok("0") => false,
+        Ok("1") => true,
+        _ => return Err("KEENETIC_CLIENT_NAMES must be 0 or 1".into()),
+    };
+    let exporter = Exporter {
+        client,
+        wan,
+        client_names,
+    };
+    if check {
+        exporter.check().await?;
+        println!("KEENETIC_AUTH={mode}");
+        return Ok(());
+    }
     let app = Router::new()
         .route("/metrics", get(metrics))
-        .with_state(Arc::new(Mutex::new(Exporter { client, wan })));
+        .with_state(Arc::new(Mutex::new(exporter)));
     let listener =
         TcpListener::bind(env::var("LISTEN_ADDR").unwrap_or_else(|_| "127.0.0.1:9709".into()))
             .await?;

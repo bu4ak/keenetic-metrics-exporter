@@ -54,6 +54,8 @@ async fn mock(login_count: Arc<AtomicUsize>, bad_signature: bool) -> Session {
                     StatusCode::UNAUTHORIZED,
                     [
                         ("www-authenticate", r#"x-ndw2-interactive realm="mock""#),
+                        ("x-ndm-realm", "mock"),
+                        ("x-ndm-challenge", "legacy"),
                         (
                             "www-authenticate",
                             r#"x-ndw4-interactive realm="mock" endpoint="/auth""#,
@@ -127,6 +129,31 @@ async fn collectors_share_login_and_renew_an_expired_session_once() {
         assert_eq!(b.unwrap()["uptime"], 10);
         assert_eq!(count.load(Ordering::SeqCst), expected);
     }
+}
+
+#[tokio::test]
+async fn setup_detects_ndw4_before_logging_in() {
+    let count = Arc::new(AtomicUsize::new(0));
+    let session = mock(count.clone(), false).await;
+    assert_eq!(detect(session.origin.as_str()).await.unwrap(), "ndw4");
+    assert_eq!(count.load(Ordering::SeqCst), 1);
+    assert!(session.state.lock().await.client.is_none());
+}
+
+#[test]
+fn malformed_ndw4_offer_cannot_select_legacy_auth() {
+    let response: Response = axum::http::Response::builder()
+        .status(401)
+        .header("x-ndm-realm", "mock")
+        .header("x-ndm-challenge", "legacy")
+        .header(
+            "www-authenticate",
+            r#"x-ndw4-interactive endpoint="/elsewhere""#,
+        )
+        .body("")
+        .unwrap()
+        .into();
+    assert!(protocol(&response).is_err());
 }
 
 #[tokio::test]

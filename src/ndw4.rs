@@ -31,21 +31,53 @@ struct State {
     retry_at: Instant,
 }
 
+fn origin(url: &str) -> Result<Url> {
+    let url = Url::parse(url).map_err(|_| "invalid KEENETIC_URL")?;
+    if !matches!(url.scheme(), "http" | "https")
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.path() != "/"
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err("use the local router URL without a path, credentials or query string");
+    }
+    Ok(url)
+}
+
+fn http_client() -> Result<Client> {
+    Client::builder()
+        .no_proxy()
+        .cookie_store(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
+        .build()
+        .map_err(|_| "HTTP client setup failed")
+}
+
+// Only the one-shot installer check probes /auth. The service uses a pinned protocol.
+pub async fn detect(url: &str) -> Result<&'static str> {
+    let mut auth = origin(url)?;
+    auth.set_path("/auth");
+    let response = http_client()?
+        .get(auth)
+        .timeout(Duration::from_secs(8))
+        .send()
+        .await
+        .map_err(|_| "cannot reach /auth, check the router URL and HTTPS certificate")?;
+    if response.status().is_redirection() {
+        return Err("router redirected /auth, use the final local URL and port");
+    }
+    protocol(&response)
+}
+
 impl Session {
     pub fn new(url: &str, user: String, password: String) -> Result<Self> {
-        let origin = Url::parse(url).map_err(|_| "invalid KEENETIC_URL")?;
-        if !matches!(origin.scheme(), "http" | "https")
-            || !origin.username().is_empty()
-            || origin.password().is_some()
-            || origin.path() != "/"
-            || origin.query().is_some()
-            || origin.fragment().is_some()
-            || user.is_empty()
-        {
-            return Err("expected HTTP(S) origin and non-empty user");
+        if user.is_empty() {
+            return Err("empty KEENETIC_USER");
         }
         Ok(Self {
-            origin,
+            origin: origin(url)?,
             user,
             password: Zeroizing::new(password),
             state: Mutex::new(State {
@@ -85,6 +117,12 @@ impl Session {
             let fresh = self.client(Some(&client)).await?;
             response = get(&fresh).await.map_err(|_| "RCI transport error")?;
         }
+        if matches!(
+            response.status(),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+        ) {
+            return Err("RCI access denied, check web interface permissions");
+        }
         if response.status() != StatusCode::OK {
             return Err("RCI request failed");
         }
@@ -92,13 +130,7 @@ impl Session {
     }
 
     async fn login(&self) -> Result<Client> {
-        let client = Client::builder()
-            .no_proxy()
-            .cookie_store(true)
-            .redirect(reqwest::redirect::Policy::none())
-            .retry(reqwest::retry::never())
-            .build()
-            .map_err(|_| "HTTP client setup failed")?;
+        let client = http_client()?;
         let mut auth = self.origin.clone();
         auth.set_path("/auth");
         let response = client
@@ -107,7 +139,7 @@ impl Session {
             .await
             .map_err(|_| "auth transport error")?;
         // Never forward a proof to an arbitrary endpoint advertised by the server.
-        if response.status() != StatusCode::UNAUTHORIZED || !advertised(&response) {
+        if protocol(&response)? != "ndw4" {
             return Err("NDW4 not advertised at /auth");
         }
         let post = async |data: Value| {
@@ -150,18 +182,32 @@ impl Session {
     }
 }
 
-fn advertised(response: &Response) -> bool {
-    response
-        .headers()
-        .get_all(WWW_AUTHENTICATE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(','))
-        .any(|part| {
+fn protocol(response: &Response) -> Result<&'static str> {
+    const UNKNOWN: &str = "unrecognized /auth response, use the local Keenetic web interface URL";
+    if response.status() != StatusCode::UNAUTHORIZED {
+        return Err(UNKNOWN);
+    }
+    // Modern routers also send the legacy challenge. Never downgrade a malformed NDW4 offer.
+    let headers = response.headers();
+    for header in headers.get_all(WWW_AUTHENTICATE) {
+        for part in header.to_str().map_err(|_| UNKNOWN)?.split(',') {
             let mut fields = part.split_ascii_whitespace();
-            fields.next() == Some("x-ndw4-interactive")
-                && fields.any(|f| f == r#"endpoint="/auth""#)
-        })
+            let scheme = fields.next().unwrap_or_default().to_ascii_lowercase();
+            if scheme == "x-ndw4-interactive" && fields.any(|f| f == r#"endpoint="/auth""#) {
+                return Ok("ndw4");
+            }
+            if scheme.starts_with("x-ndw4") {
+                return Err(UNKNOWN);
+            }
+        }
+    }
+    if ["x-ndm-realm", "x-ndm-challenge"]
+        .iter()
+        .all(|key| headers.get(*key).is_some_and(|h| !h.is_empty()))
+    {
+        return Ok("ndw2");
+    }
+    Err(UNKNOWN)
 }
 
 fn reply(response: Response) -> Result<Value> {

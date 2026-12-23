@@ -1,6 +1,6 @@
 # Keenetic Metrics Exporter
 
-[English](README.md) · [Grafana](grafana.json) · [MIT](LICENSE)
+[Быстрый запуск](#быстрый-запуск) · [English](README.md) · [Grafana](grafana.json) · [MIT](LICENSE)
 
 Отслеживай доступность интернета, скорость, трафик, число устройств, нагрузку и температуру Wi-Fi на роутере Keenetic.
 
@@ -22,81 +22,49 @@
 Образ основан на Distroless Static. В контейнере статически собранный бинарник на Rust работает без прав root.
 На роутере достаточно KeeneticOS с доступом к RCI. [Клиент keenetic-rci](https://github.com/hexqnt/keenetic-rci) ориентирован на KeeneticOS 5.0+.
 
-## Запуск в Docker
+## Быстрый запуск
 
-Создай отдельную учётную запись `monitoring`. Включи «Веб-конфигуратор» и «Запретить сохранять настройки системы». Оставь «Командная строка» выключенной.
-Укажи адрес своего роутера. Предпочитай HTTPS с доверенным сертификатом. Используй HTTP только в доверенной локальной сети.
+Нужны Bash, Git и локальный Docker на компьютере в домашней сети. Устанавливать программы на роутер не требуется.
 
-Выполни команды под обычным пользователем с доступом к Docker.
-Скачай архив своей архитектуры из успешной [сборки ветки master](https://github.com/bu4ak/keenetic-metrics-exporter/actions/workflows/ci.yml?query=branch%3Amaster).
-Выполни команду в каталоге с архивом.
+### 1. Создать пользователя
 
-```sh
-docker load -i "keenetic-metrics-exporter-linux-$(docker version --format '{{.Server.Arch}}').tar.gz"
-```
+Открой веб-интерфейс роутера. Перейди в **Управление → Пользователи и доступ → Локальные пользователи и службы**.
+Нажми **Добавить пользователя**. Укажи имя `monitoring` и сгенерируй пароль. Токен не нужен.
 
-Для сборки из исходников выполни `docker build -t keenetic-metrics-exporter:local .` в каталоге проекта.
-
-Сохрани пароль в отдельном файле. Команды подходят для Bash и Zsh.
-
-```sh
-(
-  umask 077
-  mkdir -p "$HOME/.config/keenetic-metrics-exporter" || exit 1
-  printf 'Пароль monitoring → '
-  IFS= read -rs password || exit 1
-  printf '\n'
-  test -n "$password" || exit 1
-  file="$HOME/.config/keenetic-metrics-exporter/password"
-  touch "$file" && chmod 600 "$file" || exit 1
-  printf '%s' "$password" > "$file"
-)
-```
-
-```sh
-docker run -d --name keenetic-metrics-exporter --restart unless-stopped \
-  --user "$(id -u):$(id -g)" --read-only --cap-drop=ALL \
-  --security-opt=no-new-privileges --log-driver local \
-  --mount "type=bind,src=$HOME/.config/keenetic-metrics-exporter/password,dst=/run/secrets/keenetic,readonly" \
-  -e KEENETIC_PASSWORD_FILE=/run/secrets/keenetic \
-  -e KEENETIC_URL=http://192.168.1.1 \
-  -p 127.0.0.1:9709:9709 keenetic-metrics-exporter:local
-```
-
-Если прошивка требует [NDW4](https://github.com/Eralde/rci-tools/blob/master/docs/AUTH.ru.md), добавь `-e KEENETIC_AUTH=ndw4` перед именем образа.
-Экспортёр проверяет подпись роутера на `/auth`. При ошибке входа он ждёт пять минут. Автоматического перехода на NDW2 нет.
-
-Для собственного центра сертификации замени строку с `KEENETIC_URL` в команде выше этими тремя строками.
-Вместо `router.home.arpa` укажи имя из сертификата роутера.
-
-```sh
-  --mount "type=bind,src=$HOME/.config/keenetic-metrics-exporter/ca.pem,dst=/run/secrets/ca.crt,readonly" \
-  -e SSL_CERT_FILE=/run/secrets/ca.crt \
-  -e KEENETIC_URL=https://router.home.arpa \
-```
-
-Проверь данные до подключения Prometheus.
-
-```sh
-curl -fsS http://127.0.0.1:9709/metrics | awk '/^keenetic_scrape_success/'
-```
-
-При полном успехе все шесть строк заканчиваются на `1`. При ошибках проверь `docker logs --tail 30 keenetic-metrics-exporter`.
-
-| Переменная | Назначение |
+| Доступ к сервису | Что выбрать |
 | --- | --- |
-| `KEENETIC_URL` | Обязательный адрес со схемой без пути, параметров и логина |
-| `KEENETIC_USER` | Имя пользователя. По умолчанию `monitoring` |
-| `KEENETIC_AUTH` | Протокол входа. По умолчанию `ndw2`. Для новых прошивок доступен `ndw4` |
-| `KEENETIC_PASSWORD_FILE` | Файл с паролем в одну строку. Экспортёр читает его при запуске |
-| `KEENETIC_PASSWORD` | Альтернатива файлу. Задай только один источник пароля |
-| `KEENETIC_WAN` | Имя интерфейса провайдера. По умолчанию `ISP`. Для PPPoE проверь имя, например `PPPoE0` |
-| `LISTEN_ADDR` | По умолчанию `127.0.0.1:9709` для бинарника и `0.0.0.0:9709` внутри контейнера |
+| Веб-конфигуратор | **Включить** |
+| Запретить сохранять настройки системы | **Включить** |
+| Командная строка, администратор с ограниченными правами, остальные сервисы | **Выключить** |
 
-## Prometheus и Grafana
+Сохрани пользователя. Открой его повторно и проверь обе галочки.
+В списке пользователей у учётной записи может стоять «Да» в колонке «Права администратора».
+Проверь запрет на сохранение в карточке. Экспортёр проверяет только чтение данных.
+Если пункты отличаются, сверься с [руководством Netcraze](https://support.netcraze.ru/hopper/nc-3811/ru/18476-device-user-management--changing-the-admin-password-.html).
+Не открывай доступ из интернета. Не передавай экспортёру пароль `admin`.
 
-Эндпоинт отдаёт MAC-адреса без авторизации. Ограничь доступ к нему сервером Prometheus.
-Экспортёр не публикует IP-адреса клиентов, имена устройств, SSID и серийный номер роутера.
+### 2. Запустить экспортёр
+
+Укажи локальный адрес веб-интерфейса роутера. Предпочитай HTTPS с доверенным сертификатом. Используй HTTP только в доверенной сети.
+Если интернет подключён через `PPPoE0`, поставь `KEENETIC_WAN=PPPoE0` перед последней командой.
+
+```sh
+git clone --depth 1 --branch v0.1.0 https://github.com/bu4ak/keenetic-metrics-exporter.git
+cd keenetic-metrics-exporter
+bash setup.sh http://192.168.1.1
+```
+
+[Сценарий установки](setup.sh) запросит пароль `monitoring` без отображения символов. Он определит NDW4 или NDW2 и проверит все шесть сборщиков.
+После успешной проверки появится `6/6 collectors passed`. Контейнер начнёт слушать `127.0.0.1:9709`.
+Сценарий сохраняет пароль в `~/.config/keenetic-metrics-exporter/password` с правами `0600`. Контейнер может только читать файл.
+
+**Имена устройств.** По умолчанию Grafana показывает короткие идентификаторы. Чтобы сохранять имена в метриках, поставь `KEENETIC_CLIENT_NAMES=1` перед командой запуска.
+Сначала экспортёр берёт имя из Keenetic. Если его нет, он берёт сетевое имя DHCP.
+Для безымянных устройств Grafana оставляет короткую подпись. При переименовании история трафика сохраняется по MAC.
+Имя соответствует концу выбранного периода. Исходные метрики всегда содержат MAC-адреса.
+[Посмотреть панели устройств на демоданных](docs/assets/img/devices.png).
+
+### 3. Подключить Prometheus и Grafana
 
 Добавь задание в раздел `scrape_configs` Prometheus на том же сервере.
 
@@ -109,16 +77,70 @@ scrape_configs:
       - targets: ["127.0.0.1:9709"]
 ```
 
-Если Prometheus работает в Docker, подключи оба контейнера к общей пользовательской сети.
-Замени `-p 127.0.0.1:9709:9709` на `--network <имя-сети>`. Укажи цель `keenetic-metrics-exporter:9709`.
+Если Prometheus работает в Docker, подставь имя его пользовательской сети вместо `NETWORK`.
+Выполни `docker network connect NETWORK keenetic-metrics-exporter` и укажи цель `keenetic-metrics-exporter:9709`.
+Ограничь доступ к `/metrics`. У этого адреса нет авторизации.
 
-Импортируй [grafana.json](grafana.json) и выбери источник Prometheus. Дашборд использует задание `keenetic`.
-Укажи в источнике Grafana такой же интервал сбора, как в Prometheus.
+Примени конфигурацию Prometheus. Импортируй [grafana.json](grafana.json) и выбери источник Prometheus. Дашборд использует задание `keenetic`.
+Укажи в источнике Grafana такой же интервал сбора, как в Prometheus. Для расчёта скорости подожди несколько минут.
 
-- В **Router** выбери роутер. Фильтр **Device** по MAC влияет только на раздел **Devices and traffic**.
+- В **Router** выбери роутер. Фильтр **Device** влияет только на раздел **Devices and traffic**.
 - **Availability** отдельно показывает доступность интернета и результат опроса роутера. Серый цвет означает, что достоверных данных нет.
 - **Downloaded** и **Uploaded** показывают трафик за последние 24 часа. В первые сутки видны данные с начала сбора.
 - **Wi-Fi temperature** показывает температуру самого горячего радиомодуля. Полосы от 70 °C и 80 °C служат ориентирами. Они не отправляют уведомлений.
+
+## Если что-то пошло не так
+
+| Симптом | Что проверить |
+| --- | --- |
+| Экспортёр не видит `/auth` или получает перенаправление | Укажи конечный локальный адрес веб-интерфейса со схемой и портом. Проверь сертификат HTTPS. |
+| Роутер отклонил вход или запретил доступ | Открой приватное окно браузера. Войди как `monitoring`. Проверь пароль и галочку «Веб-конфигуратор». Оставь SSH выключенным. |
+| Ошибка только у `wan` или неверный трафик | Проверь имя подключения. Для первой установки с PPPoE попробуй `KEENETIC_WAN=PPPoE0 bash setup.sh http://192.168.1.1`. |
+| Графики пустые | Проверь цель `keenetic` в Prometheus и выполни `docker logs --tail 30 keenetic-metrics-exporter`. |
+| Контейнер или файл пароля уже существует | Сценарий сохраняет прежнюю установку. Для диагностики используй разовую проверку ниже. |
+
+<details>
+<summary>Разовая проверка, параметры запуска и локальная сборка</summary>
+
+Запиши пароль одной строкой в файл с правами `0600`. Выполни команду от обычного пользователя с доступом к Docker.
+Укажи свой адрес роутера. При необходимости добавь `-e KEENETIC_WAN=PPPoE0` перед именем образа.
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" --read-only --cap-drop=ALL \
+  --security-opt=no-new-privileges \
+  --mount "type=bind,src=$HOME/.config/keenetic-metrics-exporter/password,dst=/run/secrets/keenetic,readonly" \
+  -e KEENETIC_PASSWORD_FILE=/run/secrets/keenetic \
+  -e KEENETIC_URL=http://192.168.1.1 \
+  ghcr.io/bu4ak/keenetic-metrics-exporter:0.1.0 --check
+```
+
+С параметром `--check` экспортёр один раз читает все шесть разделов и завершает работу.
+При успехе он выводит `KEENETIC_AUTH=ndw4` или `KEENETIC_AUTH=ndw2`.
+Для постоянной работы убери `--check`. Замени `--rm` на `-d --restart unless-stopped --name keenetic-metrics-exporter -p 127.0.0.1:9709:9709`.
+Перед именем образа добавь `-e` со значением из вывода проверки.
+
+[NDW4](https://github.com/Eralde/rci-tools/blob/master/docs/AUTH.ru.md) проверяет подпись роутера. После ошибки входа экспортёр ждёт пять минут. Автоматического перехода на NDW2 нет.
+Для собственного центра сертификации подключи PEM-файл только для чтения. Передай путь внутри контейнера через `SSL_CERT_FILE`.
+
+| Переменная | Назначение |
+| --- | --- |
+| `KEENETIC_URL` | Обязательный адрес со схемой без пути, параметров и логина |
+| `KEENETIC_USER` | Имя пользователя. По умолчанию `monitoring` |
+| `KEENETIC_AUTH` | Протокол входа. По умолчанию `ndw2`. Для новых прошивок доступен `ndw4` |
+| `KEENETIC_PASSWORD_FILE` | Файл с паролем в одну строку. Экспортёр читает его при запуске |
+| `KEENETIC_PASSWORD` | Альтернатива файлу. Задай только один источник пароля |
+| `KEENETIC_WAN` | Имя интерфейса провайдера. По умолчанию `ISP`. Для PPPoE проверь имя, например `PPPoE0` |
+| `KEENETIC_CLIENT_NAMES` | `0` по умолчанию. При `1` экспортёр добавляет имя в отдельную метрику `keenetic_client_info` |
+| `LISTEN_ADDR` | По умолчанию `127.0.0.1:9709` для бинарника и `0.0.0.0:9709` внутри контейнера |
+
+Для сборки из исходников выполни в каталоге проекта следующие команды.
+
+```sh
+docker build -t keenetic-metrics-exporter:local .
+KEENETIC_IMAGE=keenetic-metrics-exporter:local bash setup.sh http://192.168.1.1
+```
+
+</details>
 
 ## Что показывают метрики
 
