@@ -1,0 +1,206 @@
+use super::*;
+use axum::{body::to_bytes, http::Uri};
+use serde_json::json;
+
+fn contains(text: &str, samples: &[&str]) {
+    for sample in samples {
+        assert!(
+            text.lines().any(|line| line == *sample),
+            "missing {sample} in {text}"
+        );
+    }
+}
+
+#[test]
+fn one_bad_field_does_not_hide_other_clients_or_counters() {
+    let mut m = Metrics::default();
+    let data = json!({"host":[
+        {"mac":"02:00:00:00:00:01","active":true,"rxbytes":5000000000_u64,"txbytes":13,"rssi":"-54","txrate":150},
+        {"mac":"02:00:00:00:00:02","active":true,"speed":"1000","uptime":20,"rssi":""},
+        {"mac":"02:00:00:00:00:03","active":true,"registered":false,"rssi":-53.5,
+            "ap":"WifiMaster1/AccessPoint0","txrate":86.5,"ht":80},
+        {"mac":"02:00:00:00:00:04","active":true,"rssi":"NaN","rxbytes":"11","name":"private"},
+        {"mac":"02:00:00:00:00:05","registered":true,"rssi":"unknown","txbytes":42},
+        {"mac":"02:00:00:00:00:06","active":false,"rssi":"bad"},
+    ]});
+    assert!(m.clients(&data));
+    let out = m.finish();
+    contains(
+        &out,
+        &[
+            "keenetic_clients 4",
+            "keenetic_client_receive_bytes_total{mac=\"02:00:00:00:00:01\"} 5000000000",
+            "keenetic_client_rssi_dbm{mac=\"02:00:00:00:00:01\"} -54",
+            "keenetic_client_link_bytes_per_second{mac=\"02:00:00:00:00:02\"} 125000000",
+            "keenetic_client_rssi_dbm{mac=\"02:00:00:00:00:03\"} -53.5",
+            "keenetic_client_registered{mac=\"02:00:00:00:00:03\"} 0",
+            "keenetic_client_channel_width_hertz{mac=\"02:00:00:00:00:03\"} 80000000",
+            "keenetic_client_link_bytes_per_second{mac=\"02:00:00:00:00:03\"} 10812500",
+            "keenetic_client_receive_bytes_total{mac=\"02:00:00:00:00:04\"} 11",
+            "keenetic_client_active{mac=\"02:00:00:00:00:05\"} 0",
+        ],
+    );
+    assert_eq!(out.matches("keenetic_client_rssi_dbm{").count(), 2);
+    assert!(!out.contains("02:00:00:00:00:06") && !out.contains("private"));
+}
+
+#[test]
+fn keep_valid_clients_once_and_report_a_partial_scrape() {
+    let mut m = Metrics::default();
+    let data = json!({"host":[
+        {"mac":"bad","active":true},
+        {"mac":"02:00:00:00:00:bb","active":"invalid"},
+        {"mac":"02:00:00:00:00:AA","active":true,"txbytes":5},
+        {"mac":"02:00:00:00:00:aa","registered":true},
+    ]});
+    m.collect("clients", Some(data), Metrics::clients);
+    let out = m.finish();
+    contains(
+        &out,
+        &[
+            "keenetic_scrape_success{collector=\"clients\"} 0",
+            "keenetic_client_records_skipped 3",
+            "keenetic_clients 1",
+            "keenetic_client_transmit_bytes_total{mac=\"02:00:00:00:00:aa\"} 5",
+        ],
+    );
+    assert_eq!(out.matches("keenetic_client_active{").count(), 1);
+    let mut empty = Metrics::default();
+    assert!(empty.clients(&json!({"host":[]})));
+    contains(&empty.finish(), &["keenetic_clients 0"]);
+}
+
+#[test]
+fn memory_excludes_cache_and_never_wraps() {
+    let mut m = Metrics::default();
+    assert!(m.system(&json!({"cpuload":"7","uptime":"1 day, 00:01:00",
+        "memtotal":512,"memfree":128,"memcache":100,"membuffers":28,"swap":"0/0"})));
+    let out = m.finish();
+    contains(
+        &out,
+        &[
+            "keenetic_uptime_seconds 86460",
+            "keenetic_cpu_usage_ratio 0.07",
+            "keenetic_memory_usage_ratio 0.5",
+        ],
+    );
+    assert!(!out.contains("swap_usage"));
+    let mut invalid = Metrics::default();
+    assert!(!invalid.system(&json!({"cpuload":101,"uptime":"1","memtotal":1,"memfree":2})));
+    let out = invalid.finish();
+    assert!(!out.contains("usage_ratio"));
+    contains(&out, &["keenetic_uptime_seconds 1"]);
+}
+
+#[test]
+fn router_counters_and_disabled_internet_check() {
+    let mut m = Metrics::default();
+    assert!(m.wan(&json!({"rxbytes":"123","txbytes":456,"rxerrors":2,"txdropped":7})));
+    assert!(m.internet(&json!({"enabled":false,"internet":true,"dns-accessible":false})));
+    let out = m.finish();
+    contains(
+        &out,
+        &[
+            "keenetic_wan_receive_bytes_total 123",
+            "keenetic_wan_transmit_bytes_total 456",
+            "keenetic_wan_receive_errors_total 2",
+            "keenetic_wan_transmit_dropped_total 7",
+            "keenetic_internet_check_enabled 0",
+        ],
+    );
+    assert!(!out.contains("keenetic_internet_up") && !out.contains("keenetic_dns_up"));
+}
+
+#[test]
+fn interfaces_deduplicate_switch_ports_and_escape_labels() {
+    let mut m = Metrics::default();
+    let port = json!({"id":"GigabitEthernet0/1","link":"up","speed":"1000","duplex":"full"});
+    assert!(m.interfaces(&json!({
+        "switch":{"id":"GigabitEthernet0","port":{"1":port}},
+        "1":port,
+        "radio":{"id":"WifiMaster0","link":"up","temperature":58,"bandwidth":"20","channel":2}
+    })));
+    assert!(m.version(&json!({"hw_id":"KN-3811","title":"5\"\\\nnext","serial":"hidden"})));
+    let out = m.finish();
+    contains(
+        &out,
+        &[
+            "keenetic_interface_speed_bytes_per_second{interface=\"GigabitEthernet0/1\"} 125000000",
+            "keenetic_interface_full_duplex{interface=\"GigabitEthernet0/1\"} 1",
+            "keenetic_interface_temperature_celsius{interface=\"WifiMaster0\"} 58",
+            "keenetic_wifi_channel_width_hertz{interface=\"WifiMaster0\"} 20000000",
+            "keenetic_router_info{model=\"KN-3811\",version=\"5\\\"\\\\\\nnext\"} 1",
+        ],
+    );
+    assert_eq!(
+        out.matches("keenetic_interface_link_up{interface=\"GigabitEthernet0/1\"}")
+            .count(),
+        1
+    );
+    assert!(!out.contains("hidden"));
+}
+
+#[tokio::test]
+async fn independent_rci_requests_and_backpressure() {
+    let router = Router::new()
+        .route(
+            "/rci/show/system",
+            get(|| async {
+                r#"{"uptime":10,"cpuload":0,"memory":"1/4","memfree":0,"memtotal":4}"#
+            }),
+        )
+        .route(
+            "/rci/show/interface/stat",
+            get(|uri: Uri| async move {
+                if uri.query() == Some("name=GigabitEthernet0%2FVlan2") {
+                    r#"{"rxbytes":11,"txbytes":21}"#
+                } else {
+                    "{}"
+                }
+            }),
+        )
+        .route("/rci/show/ip/hotspot", get(|| async { r#"{"host":[]}"# }))
+        .route(
+            "/rci/show/internet/status",
+            get(|| async { r#"{"internet":false,"dns-accessible":true}"# }),
+        )
+        .route(
+            "/rci/show/interface",
+            get(|| async { r#"{"eth":{"id":"eth","link":"down"}}"# }),
+        )
+        .route("/rci/show/version", get(|| async { StatusCode::NOT_FOUND }));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let client = KeeneticClient::builder()
+        .base_url(format!("http://{}", listener.local_addr().unwrap()))
+        .build()
+        .unwrap();
+    tokio::spawn(axum::serve(listener, router).into_future());
+    let state = Arc::new(Mutex::new(Exporter {
+        client,
+        wan: "GigabitEthernet0/Vlan2".parse().unwrap(),
+    }));
+    let busy = state.lock().await;
+    assert_eq!(
+        metrics(State(state.clone())).await.into_response().status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    drop(busy);
+    let response = metrics(State(state)).await.into_response();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = to_bytes(response.into_body(), 16384).await.unwrap();
+    let text = std::str::from_utf8(&body).unwrap();
+    contains(
+        text,
+        &[
+            "keenetic_scrape_success{collector=\"version\"} 0",
+            "keenetic_scrape_success{collector=\"clients\"} 1",
+            "keenetic_memory_usage_ratio 0.25",
+            "keenetic_wan_receive_bytes_total 11",
+            "keenetic_internet_up 0",
+            "keenetic_dns_up 1",
+            "keenetic_interface_link_up{interface=\"eth\"} 0",
+        ],
+    );
+    assert_eq!(text.matches("keenetic_scrape_success{").count(), 6);
+    assert!(!text.contains("keenetic_router_info"));
+}

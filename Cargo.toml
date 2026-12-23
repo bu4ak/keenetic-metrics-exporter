@@ -1,0 +1,18 @@
+[package]
+name = "keenetic-metrics-exporter"
+version = "0.1.0"
+edition = "2024"
+description = "Prometheus exporter for Keenetic routers"
+license = "MIT"
+repository = "https://github.com/bu4ak/keenetic-metrics-exporter"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+keenetic-rci = "0.1.1"
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
