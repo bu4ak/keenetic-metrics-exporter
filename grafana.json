@@ -10,7 +10,7 @@
   ],
   "title": "Keenetic Metrics Exporter",
   "schemaVersion": 39,
-  "refresh": "15s",
+  "refresh": "1m",
   "time": {
     "from": "now-3h",
     "to": "now"
@@ -20,7 +20,7 @@
       {
         "name": "instance",
         "type": "query",
-        "label": "Роутер",
+        "label": "Router",
         "datasource": {
           "type": "prometheus",
           "uid": "${DS_PROMETHEUS}"
@@ -33,7 +33,7 @@
       },
       {
         "name": "mac",
-        "label": "Устройство",
+        "label": "Device",
         "type": "query",
         "datasource": {
           "type": "prometheus",
@@ -54,13 +54,13 @@
   },
   "panels": [
     {
-      "id": 1,
+      "id": 3,
       "type": "stat",
-      "title": "Модель и прошивка",
+      "title": "",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 8,
+        "w": 3,
         "h": 3
       },
       "datasource": {
@@ -70,87 +70,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "keenetic_router_info{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "{{model}} · {{version}}",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "noValue": "Нет данных"
-        },
-        "overrides": []
-      },
-      "options": {
-        "text": {
-          "valueSize": 30,
-          "titleSize": 22
-        },
-        "textMode": "name",
-        "graphMode": "none",
-        "colorMode": "none"
-      }
-    },
-    {
-      "id": 2,
-      "type": "stat",
-      "title": "Время работы",
-      "gridPos": {
-        "x": 8,
-        "y": 0,
-        "w": 8,
-        "h": 3
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "keenetic_uptime_seconds{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "noValue": "Нет данных"
-        },
-        "overrides": []
-      },
-      "options": {
-        "text": {
-          "valueSize": 30,
-          "titleSize": 22
-        },
-        "textMode": "value",
-        "graphMode": "none",
-        "colorMode": "none"
-      }
-    },
-    {
-      "id": 3,
-      "type": "stat",
-      "title": "Интернет",
-      "gridPos": {
-        "x": 16,
-        "y": 0,
-        "w": 8,
-        "h": 3
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "keenetic_internet_up{job=\"keenetic\",instance=\"$instance\"} unless (keenetic_internet_check_reliable{job=\"keenetic\",instance=\"$instance\"} == 0)",
+          "expr": "max(keenetic_internet_up{job=\"keenetic\",instance=\"$instance\"} unless (keenetic_internet_check_reliable{job=\"keenetic\",instance=\"$instance\"} == 0)) or vector(-1)",
           "legendFormat": "",
           "instant": true,
           "range": false
@@ -159,20 +79,25 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Нет данных",
+          "noValue": "—",
           "mappings": [
             {
               "type": "value",
               "options": {
                 "0": {
-                  "text": "Нет",
+                  "text": "Offline",
                   "color": "red",
                   "index": 0
                 },
                 "1": {
-                  "text": "Да",
+                  "text": "Online",
                   "color": "green",
                   "index": 1
+                },
+                "-1": {
+                  "text": "—",
+                  "color": "#98A3B1",
+                  "index": 2
                 }
               }
             }
@@ -192,28 +117,40 @@
                 "value": 1
               }
             ]
-          }
+          },
+          "displayName": "Internet"
         },
         "overrides": []
       },
       "options": {
-        "text": {
-          "valueSize": 30,
-          "titleSize": 22
-        },
-        "textMode": "value",
+        "textMode": "value_and_name",
         "graphMode": "none",
-        "colorMode": "value"
-      }
+        "colorMode": "value",
+        "wideLayout": false,
+        "orientation": "vertical",
+        "justifyMode": "center",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 26
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      },
+      "description": "The router checks internet access. A dash means the check is off or its result is unavailable or unreliable."
     },
     {
       "id": 4,
       "type": "stat",
-      "title": "Устройства в сети",
+      "title": "",
       "gridPos": {
-        "x": 0,
-        "y": 3,
-        "w": 8,
+        "x": 3,
+        "y": 0,
+        "w": 3,
         "h": 3
       },
       "datasource": {
@@ -232,113 +169,42 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "noValue": "Нет данных"
+          "noValue": "—",
+          "decimals": 0,
+          "displayName": "Devices"
         },
         "overrides": []
       },
       "options": {
-        "text": {
-          "valueSize": 30,
-          "titleSize": 22
-        },
-        "textMode": "value",
+        "textMode": "value_and_name",
         "graphMode": "none",
-        "colorMode": "none"
-      }
-    },
-    {
-      "id": 5,
-      "type": "stat",
-      "title": "Соединения",
-      "gridPos": {
-        "x": 8,
-        "y": 3,
-        "w": 8,
-        "h": 3
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "keenetic_connections_capacity{job=\"keenetic\",instance=\"$instance\"} - keenetic_connections_free{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "",
-          "instant": true,
-          "range": false
+        "colorMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "orientation": "vertical",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 26
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
         }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "noValue": "Нет данных",
-          "decimals": 0
-        },
-        "overrides": []
       },
-      "options": {
-        "text": {
-          "valueSize": 30,
-          "titleSize": 22
-        },
-        "textMode": "value",
-        "graphMode": "none",
-        "colorMode": "none"
-      }
+      "description": "Number of active devices reported by the router."
     },
     {
-      "id": 6,
+      "id": 31,
       "type": "stat",
-      "title": "Успех опроса RCI",
+      "title": "",
       "gridPos": {
-        "x": 16,
-        "y": 3,
-        "w": 8,
+        "x": 6,
+        "y": 0,
+        "w": 3,
         "h": 3
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "avg(keenetic_scrape_success{job=\"keenetic\",instance=\"$instance\"})",
-          "legendFormat": "",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "noValue": "Нет данных",
-          "min": 0,
-          "max": 1,
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "text": {
-          "valueSize": 30,
-          "titleSize": 22
-        },
-        "textMode": "value",
-        "graphMode": "none",
-        "colorMode": "none"
-      }
-    },
-    {
-      "id": 7,
-      "type": "timeseries",
-      "title": "Трафик WAN",
-      "gridPos": {
-        "x": 0,
-        "y": 6,
-        "w": 12,
-        "h": 8
       },
       "datasource": {
         "type": "prometheus",
@@ -348,14 +214,305 @@
         {
           "refId": "A",
           "expr": "8 * rate(keenetic_wan_receive_bytes_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
-          "legendFormat": "Загрузка",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "displayName": "Download"
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "orientation": "vertical",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 26
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      },
+      "description": "Incoming WAN traffic averaged over several samples."
+    },
+    {
+      "id": 32,
+      "type": "stat",
+      "title": "",
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 3,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "8 * rate(keenetic_wan_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "displayName": "Upload"
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "orientation": "vertical",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 26
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      },
+      "description": "Outgoing WAN traffic averaged over several samples."
+    },
+    {
+      "id": 27,
+      "type": "stat",
+      "title": "",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(keenetic_wan_receive_bytes_total{job=\"keenetic\",instance=\"$instance\"}[24h])",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "noValue": "—",
+          "decimals": 1,
+          "displayName": "Downloaded · 24 h"
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "graphMode": "none",
+        "colorMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "orientation": "vertical",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 26
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      },
+      "description": "Rolling 24-hour total. A new installation shows only the traffic recorded so far."
+    },
+    {
+      "id": 28,
+      "type": "stat",
+      "title": "",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(keenetic_wan_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\"}[24h])",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "noValue": "—",
+          "decimals": 1,
+          "displayName": "Uploaded · 24 h"
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "graphMode": "none",
+        "colorMode": "none",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "orientation": "vertical",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 26
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      },
+      "description": "Rolling 24-hour total. A new installation shows only the traffic recorded so far."
+    },
+    {
+      "id": 33,
+      "type": "stat",
+      "title": "",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(keenetic_interface_temperature_celsius{job=\"keenetic\",instance=\"$instance\",interface=~\"WifiMaster[0-9]+\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "noValue": "—",
+          "decimals": 0,
+          "displayName": "Wi-Fi temperature",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#51C4C1",
+                "value": null
+              },
+              {
+                "color": "#FFB357",
+                "value": 70
+              },
+              {
+                "color": "#F2495C",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value_and_name",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "orientation": "vertical",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 26
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      },
+      "description": "Highest Wi-Fi radio temperature. The dashboard highlights readings at 70 °C and 80 °C."
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Internet throughput",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "8 * rate(keenetic_wan_receive_bytes_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
+          "legendFormat": "Download",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
           "expr": "8 * rate(keenetic_wan_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
-          "legendFormat": "Отдача",
+          "legendFormat": "Upload",
           "instant": false,
           "range": true
         }
@@ -363,9 +520,47 @@
       "fieldConfig": {
         "defaults": {
           "unit": "bps",
-          "noValue": "Нет данных"
+          "noValue": "No data",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 6,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "tooltip": {
@@ -377,17 +572,204 @@
           "placement": "bottom",
           "showLegend": true
         }
-      }
+      },
+      "description": "Actual WAN download and upload rates averaged over several samples."
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "Connected devices",
+      "gridPos": {
+        "x": 12,
+        "y": 3,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "keenetic_clients{job=\"keenetic\",instance=\"$instance\"}",
+          "legendFormat": "All devices",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "count(keenetic_client_wifi_info{job=\"keenetic\",instance=\"$instance\"}) or (0 * sum(keenetic_clients{job=\"keenetic\",instance=\"$instance\"}))",
+          "legendFormat": "On Wi-Fi",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 6,
+            "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "stepAfter"
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "description": "Wi-Fi devices are included in the total. The router must report an access point for each Wi-Fi device."
+    },
+    {
+      "id": 9,
+      "type": "state-timeline",
+      "title": "Availability",
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(keenetic_internet_up{job=\"keenetic\",instance=\"$instance\"} unless (keenetic_internet_check_reliable{job=\"keenetic\",instance=\"$instance\"} == 0)) or vector(-1)",
+          "legendFormat": "Internet",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "(sum(keenetic_scrape_success{job=\"keenetic\",instance=\"$instance\"}) == bool 6) or (0 * min(up{job=\"keenetic\",instance=\"$instance\"})) or vector(-1)",
+          "legendFormat": "Router polling",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Failed",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "OK",
+                  "color": "green",
+                  "index": 1
+                },
+                "-1": {
+                  "text": "No data",
+                  "color": "#576578",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#576578",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "single",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.65,
+        "perPage": 8
+      },
+      "description": "Green means OK. Red marks a failure. Gray means there is no reliable reading. A successful poll requires all six collectors."
     },
     {
       "id": 8,
       "type": "timeseries",
-      "title": "Ресурсы роутера",
+      "title": "Router load",
       "gridPos": {
-        "x": 12,
-        "y": 6,
+        "x": 0,
+        "y": 14,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -397,28 +779,14 @@
         {
           "refId": "A",
           "expr": "keenetic_cpu_usage_ratio{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "Процессор",
+          "legendFormat": "CPU",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
           "expr": "keenetic_memory_usage_ratio{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "Память",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "C",
-          "expr": "keenetic_swap_usage_ratio{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "Подкачка",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "D",
-          "expr": "1 - keenetic_connections_free{job=\"keenetic\",instance=\"$instance\"} / (keenetic_connections_capacity{job=\"keenetic\",instance=\"$instance\"} > 0)",
-          "legendFormat": "Таблица соединений",
+          "legendFormat": "Memory",
           "instant": false,
           "range": true
         }
@@ -426,260 +794,48 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
-          "noValue": "Нет данных",
+          "noValue": "No data",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 6,
+            "showPoints": "never",
+            "spanNulls": false
+          },
           "min": 0,
           "max": 1
         },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        }
-      }
-    },
-    {
-      "id": 9,
-      "type": "state-timeline",
-      "title": "Проверки интернета на роутере",
-      "gridPos": {
-        "x": 0,
-        "y": 14,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "keenetic_internet_check_enabled{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "Проверка включена",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "B",
-          "expr": "keenetic_internet_check_reliable{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "Результат достоверен",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "C",
-          "expr": "keenetic_internet_up{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "Интернет",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "D",
-          "expr": "keenetic_gateway_up{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "Шлюз",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "E",
-          "expr": "keenetic_dns_up{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "DNS",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "F",
-          "expr": "keenetic_captive_probe_up{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "Captive portal",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Нет данных",
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "Нет",
-                  "color": "red",
-                  "index": 0
-                },
-                "1": {
-                  "text": "Да",
-                  "color": "green",
-                  "index": 1
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
                 }
               }
-            }
-          ],
-          "color": {
-            "mode": "thresholds"
+            ]
           },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
               {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
               }
             ]
           }
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "single",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": false
-        },
-        "mergeValues": true,
-        "showValue": "never",
-        "rowHeight": 0.85,
-        "pageSize": 8
-      }
-    },
-    {
-      "id": 10,
-      "type": "state-timeline",
-      "title": "Сбор метрик",
-      "gridPos": {
-        "x": 12,
-        "y": 14,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "up{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "Экспортёр",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "B",
-          "expr": "keenetic_scrape_success{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "{{collector}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Нет данных",
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "Нет",
-                  "color": "red",
-                  "index": 0
-                },
-                "1": {
-                  "text": "Да",
-                  "color": "green",
-                  "index": 1
-                }
-              }
-            }
-          ],
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "single",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": false
-        },
-        "mergeValues": true,
-        "showValue": "never",
-        "rowHeight": 0.85,
-        "pageSize": 8
-      }
-    },
-    {
-      "id": 11,
-      "type": "timeseries",
-      "title": "Пакеты WAN",
-      "gridPos": {
-        "x": 0,
-        "y": 22,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "rate(keenetic_wan_receive_packets_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
-          "legendFormat": "Входящие",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "B",
-          "expr": "rate(keenetic_wan_transmit_packets_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
-          "legendFormat": "Исходящие",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "pps",
-          "noValue": "Нет данных"
-        },
-        "overrides": []
+        ]
       },
       "options": {
         "tooltip": {
@@ -689,653 +845,22 @@
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true
-        }
-      }
-    },
-    {
-      "id": 12,
-      "type": "timeseries",
-      "title": "Ошибки и отброшенные пакеты WAN за секунду",
-      "gridPos": {
-        "x": 12,
-        "y": 22,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "rate(keenetic_wan_receive_errors_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
-          "legendFormat": "Ошибки приёма",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "B",
-          "expr": "rate(keenetic_wan_transmit_errors_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
-          "legendFormat": "Ошибки передачи",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "C",
-          "expr": "rate(keenetic_wan_receive_dropped_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
-          "legendFormat": "Отброшено на входе",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "D",
-          "expr": "rate(keenetic_wan_transmit_dropped_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
-          "legendFormat": "Отброшено на выходе",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Нет данных"
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        }
-      }
-    },
-    {
-      "id": 13,
-      "type": "row",
-      "title": "Устройства",
-      "gridPos": {
-        "x": 0,
-        "y": 30,
-        "w": 24,
-        "h": 1
-      },
-      "collapsed": false,
-      "panels": []
-    },
-    {
-      "id": 14,
-      "type": "timeseries",
-      "title": "От роутера к устройствам",
-      "gridPos": {
-        "x": 0,
-        "y": 31,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "8 * rate(keenetic_client_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__rate_interval])",
-          "legendFormat": "{{mac}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bps",
-          "noValue": "Нет данных"
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        }
-      }
-    },
-    {
-      "id": 15,
-      "type": "timeseries",
-      "title": "От устройств к роутеру",
-      "gridPos": {
-        "x": 12,
-        "y": 31,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "8 * rate(keenetic_client_receive_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__rate_interval])",
-          "legendFormat": "{{mac}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bps",
-          "noValue": "Нет данных"
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        }
-      }
-    },
-    {
-      "id": 16,
-      "type": "timeseries",
-      "title": "Сигнал Wi-Fi на роутере",
-      "gridPos": {
-        "x": 0,
-        "y": 39,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "keenetic_client_rssi_dbm{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}",
-          "legendFormat": "{{mac}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "dBm",
-          "noValue": "Нет данных"
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        }
-      }
-    },
-    {
-      "id": 17,
-      "type": "timeseries",
-      "title": "Скорость подключения",
-      "gridPos": {
-        "x": 12,
-        "y": 39,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "8 * keenetic_client_link_bytes_per_second{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}",
-          "legendFormat": "{{mac}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bps",
-          "noValue": "Нет данных"
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        }
-      }
-    },
-    {
-      "id": 18,
-      "type": "state-timeline",
-      "title": "Подключения",
-      "gridPos": {
-        "x": 0,
-        "y": 47,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}",
-          "legendFormat": "{{mac}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Нет данных",
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "Нет",
-                  "color": "red",
-                  "index": 0
-                },
-                "1": {
-                  "text": "Да",
-                  "color": "green",
-                  "index": 1
-                }
-              }
-            }
-          ],
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "single",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": false
-        },
-        "mergeValues": true,
-        "showValue": "never",
-        "rowHeight": 0.85,
-        "pageSize": 8
-      }
-    },
-    {
-      "id": 19,
-      "type": "timeseries",
-      "title": "Устройства по точкам доступа",
-      "gridPos": {
-        "x": 12,
-        "y": 47,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "count by (ap) (keenetic_client_wifi_info{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"})",
-          "legendFormat": "{{ap}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Нет данных",
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        }
-      }
-    },
-    {
-      "id": 20,
-      "type": "timeseries",
-      "title": "Время подключения",
-      "gridPos": {
-        "x": 0,
-        "y": 55,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "keenetic_client_uptime_seconds{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}",
-          "legendFormat": "{{mac}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "noValue": "Нет данных"
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        }
-      }
-    },
-    {
-      "id": 21,
-      "type": "timeseries",
-      "title": "Ширина канала Wi-Fi",
-      "gridPos": {
-        "x": 12,
-        "y": 55,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "keenetic_wifi_channel_width_hertz{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "{{interface}}",
-          "instant": false,
-          "range": true
-        },
-        {
-          "refId": "B",
-          "expr": "keenetic_client_channel_width_hertz{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}",
-          "legendFormat": "{{mac}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "hertz",
-          "noValue": "Нет данных"
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        }
-      }
-    },
-    {
-      "id": 22,
-      "type": "row",
-      "title": "Интерфейсы и Wi-Fi",
-      "gridPos": {
-        "x": 0,
-        "y": 63,
-        "w": 24,
-        "h": 1
-      },
-      "collapsed": false,
-      "panels": []
-    },
-    {
-      "id": 23,
-      "type": "state-timeline",
-      "title": "Состояние интерфейсов",
-      "gridPos": {
-        "x": 0,
-        "y": 64,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "keenetic_interface_link_up{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "{{interface}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Нет данных",
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "Нет",
-                  "color": "red",
-                  "index": 0
-                },
-                "1": {
-                  "text": "Да",
-                  "color": "green",
-                  "index": 1
-                }
-              }
-            }
-          ],
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "green",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "single",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": false
-        },
-        "mergeValues": true,
-        "showValue": "never",
-        "rowHeight": 0.85,
-        "pageSize": 8
-      }
-    },
-    {
-      "id": 24,
-      "type": "timeseries",
-      "title": "Скорость портов",
-      "gridPos": {
-        "x": 12,
-        "y": 64,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "8 * keenetic_interface_speed_bytes_per_second{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "{{interface}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bps",
-          "noValue": "Нет данных"
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        }
-      }
-    },
-    {
-      "id": 25,
-      "type": "timeseries",
-      "title": "Каналы Wi-Fi",
-      "gridPos": {
-        "x": 0,
-        "y": 72,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "keenetic_wifi_channel{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "{{interface}}",
-          "instant": false,
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "noValue": "Нет данных",
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        },
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+          "showLegend": true,
+          "calcs": [
+            "max"
+          ]
         }
       }
     },
     {
       "id": 26,
       "type": "timeseries",
-      "title": "Температура интерфейсов",
+      "title": "Wi-Fi temperature · High 70 °C · Critical 80 °C",
       "gridPos": {
         "x": 12,
-        "y": 72,
+        "y": 14,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "datasource": {
         "type": "prometheus",
@@ -1344,8 +869,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "keenetic_interface_temperature_celsius{job=\"keenetic\",instance=\"$instance\"}",
-          "legendFormat": "{{interface}}",
+          "expr": "max(keenetic_interface_temperature_celsius{job=\"keenetic\",instance=\"$instance\",interface=~\"WifiMaster[0-9]+\"})",
+          "legendFormat": "Hottest radio",
           "instant": false,
           "range": true
         }
@@ -1353,7 +878,40 @@
       "fieldConfig": {
         "defaults": {
           "unit": "celsius",
-          "noValue": "Нет данных"
+          "noValue": "No data",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 6,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisSoftMin": 40,
+            "axisSoftMax": 90,
+            "thresholdsStyle": {
+              "mode": "dashed+area"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#FFB357",
+                "value": 70
+              },
+              {
+                "color": "#F2495C",
+                "value": 80
+              }
+            ]
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#51C4C1"
+          },
+          "decimals": 0
         },
         "overrides": []
       },
@@ -1365,9 +923,683 @@
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": true,
+          "calcs": [
+            "max"
+          ]
         }
-      }
+      },
+      "description": "The line shows the hottest Wi-Fi radio at each sample. The bands are dashboard guidelines. Check your model’s specifications before using them for alerts."
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Devices and traffic",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": true,
+      "panels": [
+        {
+          "id": 18,
+          "type": "state-timeline",
+          "title": "Connection history",
+          "gridPos": {
+            "x": 0,
+            "y": 22,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}",
+              "legendFormat": "{{mac}}",
+              "instant": false,
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "No data",
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "Offline",
+                      "color": "#576578",
+                      "index": 0
+                    },
+                    "1": {
+                      "text": "Online",
+                      "color": "green",
+                      "index": 1
+                    }
+                  }
+                }
+              ],
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#576578",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "tooltip": {
+              "mode": "single",
+              "sort": "desc"
+            },
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": false
+            },
+            "mergeValues": true,
+            "showValue": "never",
+            "rowHeight": 0.75,
+            "perPage": 8
+          },
+          "description": "Green means connected. Gray means disconnected. Gaps indicate missing samples."
+        },
+        {
+          "id": 20,
+          "type": "table",
+          "title": "Session duration",
+          "gridPos": {
+            "x": 12,
+            "y": 22,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "keenetic_client_uptime_seconds{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "—"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Connected for"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dthms"
+                  },
+                  {
+                    "id": "custom.align",
+                    "value": "right"
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "sortBy": [
+              {
+                "displayName": "Connected for",
+                "desc": true
+              }
+            ]
+          },
+          "description": "Time connected at the end of the selected period, in hours, minutes and seconds. Use the Device filter to narrow the list.",
+          "transformations": [
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "mac",
+                    "Value",
+                    "Value #A"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "renameByName": {
+                  "mac": "Device",
+                  "Value": "Connected for",
+                  "Value #A": "Connected for"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "type": "bargauge",
+          "title": "Top 5 receivers · 24 h",
+          "gridPos": {
+            "x": 0,
+            "y": 30,
+            "w": 12,
+            "h": 7
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "topk(5, increase(keenetic_client_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[24h]))",
+              "legendFormat": "{{mac}}",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "decbytes",
+              "min": 0,
+              "decimals": 1,
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "namePlacement": "top",
+            "text": {
+              "titleSize": 12,
+              "valueSize": 18
+            },
+            "showUnfilled": true,
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "description": "The five busiest devices in the selected group. Device counters can include LAN traffic."
+        },
+        {
+          "id": 15,
+          "type": "bargauge",
+          "title": "Top 5 senders · 24 h",
+          "gridPos": {
+            "x": 12,
+            "y": 30,
+            "w": 12,
+            "h": 7
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "topk(5, increase(keenetic_client_receive_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[24h]))",
+              "legendFormat": "{{mac}}",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "decbytes",
+              "min": 0,
+              "decimals": 1,
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "purple"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "namePlacement": "top",
+            "text": {
+              "titleSize": 12,
+              "valueSize": 18
+            },
+            "showUnfilled": true,
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "description": "The five busiest devices in the selected group. Device counters can include LAN traffic."
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "row",
+      "title": "Network diagnostics",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": true,
+      "panels": [
+        {
+          "id": 10,
+          "type": "state-timeline",
+          "title": "Collector status",
+          "gridPos": {
+            "x": 0,
+            "y": 23,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "up{job=\"keenetic\",instance=\"$instance\"}",
+              "legendFormat": "Exporter",
+              "instant": false,
+              "range": true
+            },
+            {
+              "refId": "B",
+              "expr": "keenetic_scrape_success{job=\"keenetic\",instance=\"$instance\"}",
+              "legendFormat": "{{collector}}",
+              "instant": false,
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "No data",
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "No",
+                      "color": "red",
+                      "index": 0
+                    },
+                    "1": {
+                      "text": "Yes",
+                      "color": "green",
+                      "index": 1
+                    }
+                  }
+                }
+              ],
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "tooltip": {
+              "mode": "single",
+              "sort": "desc"
+            },
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": false
+            },
+            "mergeValues": true,
+            "showValue": "never",
+            "rowHeight": 0.85,
+            "perPage": 8
+          },
+          "transformations": [
+            {
+              "id": "renameByRegex",
+              "options": {
+                "regex": "^system$",
+                "renamePattern": "System"
+              }
+            },
+            {
+              "id": "renameByRegex",
+              "options": {
+                "regex": "^wan$",
+                "renamePattern": "WAN traffic"
+              }
+            },
+            {
+              "id": "renameByRegex",
+              "options": {
+                "regex": "^clients$",
+                "renamePattern": "Devices"
+              }
+            },
+            {
+              "id": "renameByRegex",
+              "options": {
+                "regex": "^internet$",
+                "renamePattern": "Internet check"
+              }
+            },
+            {
+              "id": "renameByRegex",
+              "options": {
+                "regex": "^interfaces$",
+                "renamePattern": "Interfaces"
+              }
+            },
+            {
+              "id": "renameByRegex",
+              "options": {
+                "regex": "^version$",
+                "renamePattern": "Firmware"
+              }
+            }
+          ]
+        },
+        {
+          "id": 23,
+          "type": "state-timeline",
+          "title": "Interface status",
+          "gridPos": {
+            "x": 12,
+            "y": 23,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "keenetic_interface_link_up{job=\"keenetic\",instance=\"$instance\"}",
+              "legendFormat": "{{interface}}",
+              "instant": false,
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "No data",
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "Down",
+                      "color": "#576578",
+                      "index": 0
+                    },
+                    "1": {
+                      "text": "Up",
+                      "color": "green",
+                      "index": 1
+                    }
+                  }
+                }
+              ],
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#576578",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "tooltip": {
+              "mode": "single",
+              "sort": "desc"
+            },
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": false
+            },
+            "mergeValues": true,
+            "showValue": "never",
+            "rowHeight": 0.75,
+            "perPage": 8
+          },
+          "description": "Green means connected. Gray means disconnected. Gaps indicate missing samples."
+        },
+        {
+          "id": 12,
+          "type": "timeseries",
+          "title": "WAN errors and drops per second",
+          "gridPos": {
+            "x": 0,
+            "y": 31,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "rate(keenetic_wan_receive_errors_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
+              "legendFormat": "Receive errors",
+              "instant": false,
+              "range": true
+            },
+            {
+              "refId": "B",
+              "expr": "rate(keenetic_wan_transmit_errors_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
+              "legendFormat": "Transmit errors",
+              "instant": false,
+              "range": true
+            },
+            {
+              "refId": "C",
+              "expr": "rate(keenetic_wan_receive_dropped_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
+              "legendFormat": "Inbound drops",
+              "instant": false,
+              "range": true
+            },
+            {
+              "refId": "D",
+              "expr": "rate(keenetic_wan_transmit_dropped_total{job=\"keenetic\",instance=\"$instance\"}[$__rate_interval])",
+              "legendFormat": "Outbound drops",
+              "instant": false,
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "No data",
+              "min": 0,
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 8,
+                "showPoints": "never",
+                "spanNulls": false
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            },
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            }
+          }
+        },
+        {
+          "id": 34,
+          "type": "state-timeline",
+          "title": "Internet checks",
+          "gridPos": {
+            "x": 12,
+            "y": 31,
+            "w": 12,
+            "h": 8
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "keenetic_gateway_up{job=\"keenetic\",instance=\"$instance\"}",
+              "legendFormat": "Gateway",
+              "instant": false,
+              "range": true
+            },
+            {
+              "refId": "B",
+              "expr": "keenetic_dns_up{job=\"keenetic\",instance=\"$instance\"}",
+              "legendFormat": "DNS",
+              "instant": false,
+              "range": true
+            },
+            {
+              "refId": "C",
+              "expr": "keenetic_internet_check_reliable{job=\"keenetic\",instance=\"$instance\"}",
+              "legendFormat": "Reliable result",
+              "instant": false,
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "No data",
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "No",
+                      "color": "red",
+                      "index": 0
+                    },
+                    "1": {
+                      "text": "Yes",
+                      "color": "green",
+                      "index": 1
+                    }
+                  }
+                }
+              ],
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "tooltip": {
+              "mode": "single",
+              "sort": "desc"
+            },
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": false
+            },
+            "mergeValues": true,
+            "showValue": "never",
+            "rowHeight": 0.85,
+            "perPage": 8
+          }
+        }
+      ]
     }
   ]
 }
