@@ -21,7 +21,7 @@ Client counters can include LAN traffic. Use the WAN counters for internet usage
 
 ## Run with Docker
 
-Create a dedicated router account named `monitoring` with access to the relevant RCI commands.
+Create a dedicated `monitoring` account with web configurator access and read-only settings. Leave SSH and Telnet disabled for this account.
 Build the image from the repository root.
 
 ```sh
@@ -62,6 +62,10 @@ docker run -d --name keenetic-metrics-exporter --restart unless-stopped \
   -e KEENETIC_URL=http://192.168.1.1 \
   -p 127.0.0.1:9709:9709 keenetic-metrics-exporter:local
 ```
+
+For routers requiring [NDW4](https://github.com/Eralde/rci-tools/blob/master/docs/AUTH.md), add `-e KEENETIC_AUTH=ndw4` before the image name.
+This mode checks the router's signature at `/auth` and never falls back to NDW2.
+The default is `ndw2` for compatibility. A failed NDW4 login pauses login attempts for five minutes.
 
 Override `KEENETIC_USER` or `KEENETIC_WAN` if your router uses a different username or WAN interface.
 The default WAN is `ISP`. For a private CA, mount its PEM file and set `SSL_CERT_FILE` to its container path.

@@ -1,4 +1,5 @@
 mod metrics;
+mod ndw4;
 #[cfg(test)]
 mod tests;
 
@@ -17,21 +18,36 @@ use tokio::{net::TcpListener, sync::Mutex, time::timeout};
 
 use metrics::Metrics;
 
+enum Client {
+    Ndw2(KeeneticClient),
+    Ndw4(ndw4::Session),
+}
+
 struct Exporter {
-    client: KeeneticClient,
+    client: Client,
     wan: InterfaceId,
 }
 
 impl Exporter {
     async fn read(&self, path: &str) -> Option<Value> {
-        let endpoint = path.parse().expect("static RCI path");
         let request = async {
-            if path == "show/interface/stat" {
-                self.client
-                    .get_with_query(&endpoint, &[("name", self.wan.as_str())])
-                    .await
+            let query = [("name", self.wan.as_str())];
+            let query = if path == "show/interface/stat" {
+                &query[..]
             } else {
-                self.client.get_raw(&endpoint).await
+                &[]
+            };
+            match &self.client {
+                Client::Ndw2(client) => {
+                    let endpoint = path.parse().expect("static RCI path");
+                    if query.is_empty() {
+                        client.get_raw(&endpoint).await
+                    } else {
+                        client.get_with_query(&endpoint, query).await
+                    }
+                    .map_err(|e| e.to_string())
+                }
+                Client::Ndw4(session) => session.read(path, query).await.map_err(String::from),
             }
         };
         match timeout(Duration::from_secs(8), request).await {
@@ -109,13 +125,19 @@ fn password() -> Result<String, Box<dyn Error>> {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let client = KeeneticClient::builder()
-        .base_url(env::var("KEENETIC_URL").map_err(|_| "KEENETIC_URL is required")?)
-        .credentials(
-            env::var("KEENETIC_USER").unwrap_or_else(|_| "monitoring".into()),
-            password()?,
-        )
-        .build()?;
+    let url = env::var("KEENETIC_URL").map_err(|_| "KEENETIC_URL is required")?;
+    let user = env::var("KEENETIC_USER").unwrap_or_else(|_| "monitoring".into());
+    let password = password()?;
+    let client = match env::var("KEENETIC_AUTH").as_deref() {
+        Err(env::VarError::NotPresent) | Ok("ndw2") => Client::Ndw2(
+            KeeneticClient::builder()
+                .base_url(url)
+                .credentials(user, password)
+                .build()?,
+        ),
+        Ok("ndw4") => Client::Ndw4(ndw4::Session::new(&url, user, password)?),
+        _ => return Err("KEENETIC_AUTH must be ndw2 or ndw4".into()),
+    };
     let wan = InterfaceId::new(env::var("KEENETIC_WAN").unwrap_or_else(|_| "ISP".into()))?;
     let app = Router::new()
         .route("/metrics", get(metrics))

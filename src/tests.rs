@@ -176,7 +176,7 @@ async fn independent_rci_requests_and_backpressure() {
         .unwrap();
     tokio::spawn(axum::serve(listener, router).into_future());
     let state = Arc::new(Mutex::new(Exporter {
-        client,
+        client: Client::Ndw2(client),
         wan: "GigabitEthernet0/Vlan2".parse().unwrap(),
     }));
     let busy = state.lock().await;
