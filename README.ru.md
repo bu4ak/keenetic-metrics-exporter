@@ -1,6 +1,6 @@
 # Keenetic Metrics Exporter
 
-[Быстрый запуск](#быстрый-запуск) · [English](README.md) · [Grafana](grafana.json) · [MIT](LICENSE)
+[Быстрый запуск](#быстрый-запуск) · [English](README.md) · [Grafana](grafana.json) · [Инструкция для ИИ](AGENTS.md) · [MIT](LICENSE)
 
 Отслеживай доступность интернета, скорость, трафик, число устройств, нагрузку и температуру Wi-Fi на роутере Keenetic.
 
@@ -49,12 +49,13 @@
 Если интернет подключён через `PPPoE0`, поставь `KEENETIC_WAN=PPPoE0` перед последней командой.
 
 ```sh
-git clone --depth 1 --branch v0.1.1 https://github.com/bu4ak/keenetic-metrics-exporter.git
+git clone --depth 1 https://github.com/bu4ak/keenetic-metrics-exporter.git
 cd keenetic-metrics-exporter
 bash setup.sh http://192.168.1.1
 ```
 
-[Сценарий установки](setup.sh) запросит пароль `monitoring` без отображения символов. Он определит NDW4 или NDW2 и проверит все шесть сборщиков.
+[Сценарий установки](setup.sh) скачает готовый образ из GHCR с закреплённой версией. Устанавливать Rust не нужно.
+Сценарий запросит пароль `monitoring` без отображения символов. Он определит NDW4 или NDW2 и проверит все шесть сборщиков.
 После успешной проверки появится `6/6 collectors passed`. Контейнер начнёт слушать `127.0.0.1:9709`.
 Сценарий сохраняет пароль в `~/.config/keenetic-metrics-exporter/password` с правами `0600`. Контейнер может только читать файл.
 

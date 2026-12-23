@@ -1,7 +1,7 @@
 # Keenetic Metrics Exporter
 
 [![CI](https://github.com/bu4ak/keenetic-metrics-exporter/actions/workflows/ci.yml/badge.svg)](https://github.com/bu4ak/keenetic-metrics-exporter/actions/workflows/ci.yml)
-[Quick start](#quick-start) · [Русская инструкция](README.ru.md) · [Grafana dashboard](grafana.json) · [MIT](LICENSE)
+[Quick start](#quick-start) · [Русская инструкция](README.ru.md) · [Grafana dashboard](grafana.json) · [Agent guide](AGENTS.md) · [MIT](LICENSE)
 
 Monitor a Keenetic router with Prometheus and Grafana. Track internet outages, WAN traffic, connected devices, CPU, memory and Wi-Fi temperature.
 
@@ -61,12 +61,13 @@ Use your router's local URL. Prefer trusted HTTPS. Use HTTP only on a trusted LA
 For PPPoE, prefix the last command with `KEENETIC_WAN=PPPoE0` if that is your active interface.
 
 ```sh
-git clone --depth 1 --branch v0.1.1 https://github.com/bu4ak/keenetic-metrics-exporter.git
+git clone --depth 1 https://github.com/bu4ak/keenetic-metrics-exporter.git
 cd keenetic-metrics-exporter
 bash setup.sh http://192.168.1.1
 ```
 
-[setup.sh](setup.sh) prompts for the `monitoring` password without echoing it. It detects NDW4 or NDW2 and checks all six collectors.
+[setup.sh](setup.sh) uses a versioned GHCR image. No Rust build is required.
+It prompts for the `monitoring` password without echoing it, detects NDW4 or NDW2 and checks all six collectors.
 On success it prints `6/6 collectors passed` and starts a container on `127.0.0.1:9709`.
 The password stays in `~/.config/keenetic-metrics-exporter/password` with mode `0600`. The container mounts it read-only.
 
