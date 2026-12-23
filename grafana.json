@@ -933,26 +933,401 @@
       "description": "The line shows the hottest Wi-Fi radio at each sample. The bands are dashboard guidelines. Check your model’s specifications before using them for alerts."
     },
     {
-      "id": 13,
-      "type": "row",
-      "title": "Devices and traffic",
+      "id": 35,
+      "type": "table",
+      "title": "Traffic by device · selected time range",
       "gridPos": {
         "x": 0,
         "y": 21,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((max_over_time(keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__range]) == 1) + on(mac) group_left(device) (0 * topk by (mac) (1, timestamp(keenetic_client_info{job=\"keenetic\",instance=\"$instance\"} @ end()))))\nor on(mac) label_replace((max_over_time(keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__range]) == 1), \"device\", \"Device $1$2$3\", \"mac\", \".*:(..):(..):(..)\")",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "expr": "increase(keenetic_client_receive_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__range])",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "expr": "increase(keenetic_client_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__range])",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "D",
+          "expr": "8 * irate(keenetic_client_receive_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__rate_interval]) and on(mac) (keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"} == 1)",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "E",
+          "expr": "8 * irate(keenetic_client_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__rate_interval]) and on(mac) (keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"} == 1)",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—",
+          "custom": {
+            "align": "right"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Device"
+            },
+            "properties": [
+              {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
+                "id": "custom.width",
+                "value": 230
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Downloaded"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decbytes"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "fieldMinMax",
+                "value": true
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Uploaded"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decbytes"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "fieldMinMax",
+                "value": true
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Down speed"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bps"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Up speed"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bps"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Downloaded",
+            "desc": true
+          }
+        ]
+      },
+      "description": "Totals cover the selected time range. Speeds use the last two samples for online devices, typically one minute apart. A dash means insufficient data. Click a heading to sort. The bars in each column use a separate scale. Client counters may include local traffic.",
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "mac",
+            "mode": "outerTabular"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "device",
+                "Value #B",
+                "Value #C",
+                "Value #D",
+                "Value #E"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "device": 0,
+              "Value #B": 1,
+              "Value #C": 2,
+              "Value #D": 3,
+              "Value #E": 4
+            },
+            "renameByName": {
+              "device": "Device",
+              "Value #B": "Downloaded",
+              "Value #C": "Uploaded",
+              "Value #D": "Down speed",
+              "Value #E": "Up speed"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Download speed · top 8 devices",
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((8 * rate(keenetic_client_receive_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__rate_interval]) + on(mac) group_left(device) (0 * topk by (mac) (1, timestamp(keenetic_client_info{job=\"keenetic\",instance=\"$instance\"} @ end()))))\nor on(mac) label_replace(8 * rate(keenetic_client_receive_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__rate_interval]), \"device\", \"Device $1$2$3\", \"mac\", \".*:(..):(..):(..)\"))\nand on(mac) topk(8, increase(keenetic_client_receive_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__range] @ end()))",
+          "legendFormat": "{{device}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "noValue": "No data",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 4,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "description": "The eight devices with the most downloaded bytes over the selected period. Use the Device filter to compare specific devices."
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Upload speed · top 8 devices",
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((8 * rate(keenetic_client_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__rate_interval]) + on(mac) group_left(device) (0 * topk by (mac) (1, timestamp(keenetic_client_info{job=\"keenetic\",instance=\"$instance\"} @ end()))))\nor on(mac) label_replace(8 * rate(keenetic_client_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__rate_interval]), \"device\", \"Device $1$2$3\", \"mac\", \".*:(..):(..):(..)\"))\nand on(mac) topk(8, increase(keenetic_client_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__range] @ end()))",
+          "legendFormat": "{{device}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "noValue": "No data",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 4,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "description": "The eight devices with the most uploaded bytes over the selected period. Use the Device filter to compare specific devices."
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Device connections",
+      "gridPos": {
+        "x": 0,
+        "y": 41,
         "w": 24,
         "h": 1
       },
       "collapsed": true,
       "panels": [
         {
-          "id": 18,
-          "type": "state-timeline",
-          "title": "Connection history",
+          "id": 20,
+          "type": "table",
+          "title": "Connection details",
           "gridPos": {
             "x": 0,
-            "y": 22,
-            "w": 12,
-            "h": 8
+            "y": 42,
+            "w": 24,
+            "h": 9
           },
           "datasource": {
             "type": "prometheus",
@@ -962,6 +1337,216 @@
             {
               "refId": "A",
               "expr": "(keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"} + on(mac) group_left(device) (0 * topk by (mac) (1, timestamp(keenetic_client_info{job=\"keenetic\",instance=\"$instance\"} @ end()))))\nor on(mac) label_replace(keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}, \"device\", \"Device $1$2$3\", \"mac\", \".*:(..):(..):(..)\")",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "B",
+              "expr": "keenetic_client_uptime_seconds{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "C",
+              "expr": "avg_over_time(keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__range])",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "D",
+              "expr": "keenetic_client_rssi_dbm{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "—",
+              "custom": {
+                "align": "right"
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Device"
+                },
+                "properties": [
+                  {
+                    "id": "custom.align",
+                    "value": "left"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 230
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Status"
+                },
+                "properties": [
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "0": {
+                            "text": "Offline",
+                            "color": "#8995a8",
+                            "index": 0
+                          },
+                          "1": {
+                            "text": "Online",
+                            "color": "green",
+                            "index": 1
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Connected for"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dthms"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Online share"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "percentunit"
+                  },
+                  {
+                    "id": "min",
+                    "value": 0
+                  },
+                  {
+                    "id": "max",
+                    "value": 1
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Wi-Fi signal"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dBm"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "sortBy": [
+              {
+                "displayName": "Connected for",
+                "desc": true
+              }
+            ]
+          },
+          "description": "Status, session length and Wi-Fi signal at the end of the range. Online share counts only recorded samples.",
+          "transformations": [
+            {
+              "id": "joinByField",
+              "options": {
+                "byField": "mac",
+                "mode": "outerTabular"
+              }
+            },
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "device",
+                    "Value #A",
+                    "Value #B",
+                    "Value #C",
+                    "Value #D"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "indexByName": {
+                  "device": 0,
+                  "Value #A": 1,
+                  "Value #B": 2,
+                  "Value #C": 3,
+                  "Value #D": 4
+                },
+                "renameByName": {
+                  "device": "Device",
+                  "Value #A": "Status",
+                  "Value #B": "Connected for",
+                  "Value #C": "Online share",
+                  "Value #D": "Wi-Fi signal"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "type": "state-timeline",
+          "title": "Connection changes",
+          "gridPos": {
+            "x": 0,
+            "y": 51,
+            "w": 24,
+            "h": 6
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "(((keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"} + on(mac) group_left(device) (0 * topk by (mac) (1, timestamp(keenetic_client_info{job=\"keenetic\",instance=\"$instance\"} @ end()))))\nor on(mac) label_replace(keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}, \"device\", \"Device $1$2$3\", \"mac\", \".*:(..):(..):(..)\"))\nand on(mac) (stdvar_over_time(keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__range] @ end()) > 0))\nor on() label_replace((0 * max(keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}) + 2) unless on() (stdvar_over_time(keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__range] @ end()) > 0), \"device\", \"No changes\", \"\", \"\")",
               "legendFormat": "{{device}}",
               "instant": false,
               "range": true
@@ -984,6 +1569,11 @@
                       "text": "Online",
                       "color": "green",
                       "index": 1
+                    },
+                    "2": {
+                      "text": "No changes",
+                      "color": "#31445B",
+                      "index": 2
                     }
                   }
                 }
@@ -1001,6 +1591,10 @@
                   {
                     "color": "green",
                     "value": 1
+                  },
+                  {
+                    "color": "#31445B",
+                    "value": 2
                   }
                 ]
               }
@@ -1019,199 +1613,10 @@
             },
             "mergeValues": true,
             "showValue": "never",
-            "rowHeight": 0.75,
-            "perPage": 8
+            "rowHeight": 0.56,
+            "perPage": 5
           },
-          "description": "Names follow the router at the end of the selected period. Green means connected. Gray means disconnected. Gaps indicate missing samples."
-        },
-        {
-          "id": 20,
-          "type": "table",
-          "title": "Session duration",
-          "gridPos": {
-            "x": 12,
-            "y": 22,
-            "w": 12,
-            "h": 8
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "(keenetic_client_uptime_seconds{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"} + on(mac) group_left(device) (0 * topk by (mac) (1, timestamp(keenetic_client_info{job=\"keenetic\",instance=\"$instance\"} @ end()))))\nor on(mac) label_replace(keenetic_client_uptime_seconds{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}, \"device\", \"Device $1$2$3\", \"mac\", \".*:(..):(..):(..)\")",
-              "instant": true,
-              "range": false,
-              "format": "table"
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "—"
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Connected for"
-                },
-                "properties": [
-                  {
-                    "id": "unit",
-                    "value": "dthms"
-                  },
-                  {
-                    "id": "custom.align",
-                    "value": "right"
-                  }
-                ]
-              }
-            ]
-          },
-          "options": {
-            "showHeader": true,
-            "sortBy": [
-              {
-                "displayName": "Connected for",
-                "desc": true
-              }
-            ]
-          },
-          "description": "Time connected at the end of the selected period, in hours, minutes and seconds. Use the Device filter to narrow the list.",
-          "transformations": [
-            {
-              "id": "filterFieldsByName",
-              "options": {
-                "include": {
-                  "names": [
-                    "device",
-                    "Value",
-                    "Value #A"
-                  ]
-                }
-              }
-            },
-            {
-              "id": "organize",
-              "options": {
-                "renameByName": {
-                  "device": "Device",
-                  "Value": "Connected for",
-                  "Value #A": "Connected for"
-                }
-              }
-            }
-          ]
-        },
-        {
-          "id": 14,
-          "type": "bargauge",
-          "title": "Top 5 receivers · 24 h",
-          "gridPos": {
-            "x": 0,
-            "y": 30,
-            "w": 12,
-            "h": 7
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "topk(5,\n(increase(keenetic_client_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[24h]) + on(mac) group_left(device) (0 * topk by (mac) (1, timestamp(keenetic_client_info{job=\"keenetic\",instance=\"$instance\"} @ end()))))\nor on(mac) label_replace(increase(keenetic_client_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[24h]), \"device\", \"Device $1$2$3\", \"mac\", \".*:(..):(..):(..)\")\n)",
-              "legendFormat": "{{device}}",
-              "instant": true,
-              "range": false
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "decbytes",
-              "min": 0,
-              "decimals": 1,
-              "color": {
-                "mode": "fixed",
-                "fixedColor": "blue"
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "orientation": "horizontal",
-            "displayMode": "basic",
-            "namePlacement": "top",
-            "text": {
-              "titleSize": 12,
-              "valueSize": 18
-            },
-            "showUnfilled": true,
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "values": false,
-              "fields": ""
-            }
-          },
-          "description": "The five busiest devices in the selected group. Device counters can include LAN traffic."
-        },
-        {
-          "id": 15,
-          "type": "bargauge",
-          "title": "Top 5 senders · 24 h",
-          "gridPos": {
-            "x": 12,
-            "y": 30,
-            "w": 12,
-            "h": 7
-          },
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DS_PROMETHEUS}"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "topk(5,\n(increase(keenetic_client_receive_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[24h]) + on(mac) group_left(device) (0 * topk by (mac) (1, timestamp(keenetic_client_info{job=\"keenetic\",instance=\"$instance\"} @ end()))))\nor on(mac) label_replace(increase(keenetic_client_receive_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[24h]), \"device\", \"Device $1$2$3\", \"mac\", \".*:(..):(..):(..)\")\n)",
-              "legendFormat": "{{device}}",
-              "instant": true,
-              "range": false
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "decbytes",
-              "min": 0,
-              "decimals": 1,
-              "color": {
-                "mode": "fixed",
-                "fixedColor": "purple"
-              }
-            },
-            "overrides": []
-          },
-          "options": {
-            "orientation": "horizontal",
-            "displayMode": "basic",
-            "namePlacement": "top",
-            "text": {
-              "titleSize": 12,
-              "valueSize": 18
-            },
-            "showUnfilled": true,
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "values": false,
-              "fields": ""
-            }
-          },
-          "description": "The five busiest devices in the selected group. Device counters can include LAN traffic."
+          "description": "Only devices that switched between online and offline during the selected period appear here. Green means online. Gray means offline. Gaps indicate missing samples."
         }
       ]
     },
@@ -1221,7 +1626,7 @@
       "title": "Network diagnostics",
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 42,
         "w": 24,
         "h": 1
       },
@@ -1233,7 +1638,7 @@
           "title": "Collector status",
           "gridPos": {
             "x": 0,
-            "y": 23,
+            "y": 43,
             "w": 12,
             "h": 8
           },
@@ -1363,7 +1768,7 @@
           "title": "Interface status",
           "gridPos": {
             "x": 12,
-            "y": 23,
+            "y": 43,
             "w": 12,
             "h": 8
           },
@@ -1443,7 +1848,7 @@
           "title": "WAN errors and drops per second",
           "gridPos": {
             "x": 0,
-            "y": 31,
+            "y": 51,
             "w": 12,
             "h": 8
           },
@@ -1513,7 +1918,7 @@
           "title": "Internet checks",
           "gridPos": {
             "x": 12,
-            "y": 31,
+            "y": 51,
             "w": 12,
             "h": 8
           },

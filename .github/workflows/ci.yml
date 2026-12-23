@@ -30,6 +30,19 @@ jobs:
             [.panels[] | recurse(.panels[]?) | select(.type == "state-timeline")] |
             length > 0 and all(.[]; .options.perPage | type == "number" and . > 0 and . <= 8)
           ' grafana.json
+      - name: Check client download and upload directions
+        run: |
+          jq -e '
+            [.panels[] | select(.title | startswith("Traffic by device"))][0] as $table |
+            ($table.transformations[] | select(.id == "organize").options.renameByName) as $columns |
+            ([$table.targets[] | {key: $columns["Value #" + .refId], value: .expr} | select(.key)] | from_entries) as $queries |
+            def direction($volume; $speed; $title; $counter):
+              ($queries[$volume] | contains("increase(" + $counter)) and
+              ($queries[$speed] | contains("irate(" + $counter)) and
+              any(.panels[]; (.title | startswith($title)) and (.targets[0].expr | contains("rate(" + $counter)));
+            direction("Downloaded"; "Down speed"; "Download speed"; "keenetic_client_receive_bytes_total") and
+            direction("Uploaded"; "Up speed"; "Upload speed"; "keenetic_client_transmit_bytes_total")
+          ' grafana.json
 
   image:
     strategy:

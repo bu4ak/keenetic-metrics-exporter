@@ -32,7 +32,8 @@ Each request triggers six parallel reads from the router. Refreshing Grafana onl
 | `version` | Model and firmware version |
 
 Available fields depend on the firmware. The [RCI client](https://github.com/hexqnt/keenetic-rci) targets KeeneticOS 5.0 and later.
-Client counters can include LAN traffic. Use the WAN counters for internet usage.
+Client counters use the device's perspective. `receive` means download and `transmit` means upload.
+They can include LAN traffic. Use the WAN counters for internet usage.
 
 ## Quick start
 
@@ -60,7 +61,7 @@ Use your router's local URL. Prefer trusted HTTPS. Use HTTP only on a trusted LA
 For PPPoE, prefix the last command with `KEENETIC_WAN=PPPoE0` if that is your active interface.
 
 ```sh
-git clone --depth 1 --branch v0.1.0 https://github.com/bu4ak/keenetic-metrics-exporter.git
+git clone --depth 1 --branch v0.1.1 https://github.com/bu4ak/keenetic-metrics-exporter.git
 cd keenetic-metrics-exporter
 bash setup.sh http://192.168.1.1
 ```
@@ -95,10 +96,16 @@ Keep the unauthenticated metrics endpoint private.
 Reload Prometheus. Import [grafana.json](grafana.json) into Grafana. Select your Prometheus data source and set its scrape interval to `60s`.
 Allow a few minutes for the first rates.
 
-- **Router** selects the monitored instance. **Device** filters only **Devices and traffic**.
+- **Router** selects the instance. **Device** filters the traffic and connection panels below the overview.
+- **Traffic by device** shows totals for the selected period. Click a heading to sort. Speeds use the last two samples.
+- Each speed chart tracks the eight devices with the highest volume in that direction over the selected period.
+- Expand **Device connections** for session length, Wi-Fi signal and connection changes. The timeline skips devices whose status stayed the same.
 - **Availability** separates internet checks from router polling. Gray means the status is unknown.
-- **Downloaded** and **Uploaded** show rolling 24-hour totals. A new installation shows only the traffic recorded so far.
+- The **Downloaded** and **Uploaded** cards show rolling 24-hour WAN totals. A new installation shows only the traffic recorded so far.
 - **Wi-Fi temperature** tracks the hottest radio. The 70 °C and 80 °C bands are visual guides. They trigger no alerts.
+
+**Upgrading from v0.1.0?** Import the updated [dashboard](grafana.json) to correct the reversed client traffic labels.
+The counters and their history are unchanged.
 
 ## Troubleshooting
 
@@ -122,7 +129,7 @@ docker run --rm --user "$(id -u):$(id -g)" --read-only --cap-drop=ALL \
   --mount "type=bind,src=$HOME/.config/keenetic-metrics-exporter/password,dst=/run/secrets/keenetic,readonly" \
   -e KEENETIC_PASSWORD_FILE=/run/secrets/keenetic \
   -e KEENETIC_URL=http://192.168.1.1 \
-  ghcr.io/bu4ak/keenetic-metrics-exporter:0.1.0 --check
+  ghcr.io/bu4ak/keenetic-metrics-exporter:0.1.1 --check
 ```
 
 `--check` reads all six sections once and exits. On success it prints `KEENETIC_AUTH=ndw4` or `KEENETIC_AUTH=ndw2`.

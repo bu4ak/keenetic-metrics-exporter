@@ -352,7 +352,7 @@ impl Metrics {
             if let Some(n) = number(&host["rxbytes"]) {
                 self.add(
                     "client_receive_bytes_total",
-                    "Bytes received by the router from this client.",
+                    "Bytes received by this client (download).",
                     labels,
                     n,
                 );
@@ -360,7 +360,7 @@ impl Metrics {
             if let Some(n) = number(&host["txbytes"]) {
                 self.add(
                     "client_transmit_bytes_total",
-                    "Bytes sent by the router to this client.",
+                    "Bytes sent by this client (upload).",
                     labels,
                     n,
                 );

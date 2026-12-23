@@ -12,7 +12,7 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 docker info >/dev/null || fail 'Start Docker and check your Docker access.'
 
 name=keenetic-metrics-exporter
-image=${KEENETIC_IMAGE:-ghcr.io/bu4ak/keenetic-metrics-exporter:0.1.0}
+image=${KEENETIC_IMAGE:-ghcr.io/bu4ak/keenetic-metrics-exporter:0.1.1}
 dir=$HOME/.config/$name
 file=$dir/password
 if docker container inspect "$name" >/dev/null 2>&1; then
@@ -22,7 +22,13 @@ fi
 docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
 
 printf '%s\n' 'Use the monitoring account with web interface access and read-only settings.'
-IFS= read -rs -p 'Password for monitoring: ' password
+# Disable echo before printing the prompt, including on macOS Bash 3.2.
+terminal=$(stty -g)
+trap 'stty "$terminal"' EXIT
+stty -echo
+IFS= read -r -p 'Password for monitoring: ' password
+stty "$terminal"
+trap - EXIT
 printf '\n'
 [[ -n $password ]] || fail 'The password cannot be empty.'
 mkdir -p "$dir"

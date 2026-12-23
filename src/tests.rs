@@ -90,6 +90,7 @@ fn one_bad_field_does_not_hide_other_clients_or_counters() {
         &[
             "keenetic_clients 4",
             "keenetic_client_receive_bytes_total{mac=\"02:00:00:00:00:01\"} 5000000000",
+            "keenetic_client_transmit_bytes_total{mac=\"02:00:00:00:00:01\"} 13",
             "keenetic_client_rssi_dbm{mac=\"02:00:00:00:00:01\"} -54",
             "keenetic_client_link_bytes_per_second{mac=\"02:00:00:00:00:02\"} 125000000",
             "keenetic_client_rssi_dbm{mac=\"02:00:00:00:00:03\"} -53.5",
