@@ -108,6 +108,12 @@ Allow a few minutes for the first rates.
 **Upgrading from v0.1.0?** Import the updated [dashboard](grafana.json) to correct the reversed client traffic labels.
 The counters and their history are unchanged.
 
+### Optional router CPU temperature
+
+Wi-Fi readings belong to the radios. If a separate collector can read a verified CPU sensor **on the router**, have it atomically replace a regular local file every minute with one integer in millidegrees Celsius (e.g. `42500` for 42.5 °C). Set `KEENETIC_CPU_TEMP_FILE` to its path in the exporter process. For Docker, mount the parent directory read-only. Never use the monitoring host's own thermal zone.
+
+With this setting, `keenetic_cpu_temperature_available` is 1 for a valid sample and 0 otherwise. Missing, invalid, future-dated or older-than-180-second files suppress `keenetic_cpu_temperature_celsius`. Freshness uses the file modification time. Only update it on a successful measurement. The six RCI checks are independent of this input. Both CPU temperature metrics are absent by default.
+
 ## Troubleshooting
 
 | Symptom | What to check |

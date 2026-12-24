@@ -240,6 +240,7 @@ async fn independent_rci_requests_and_backpressure() {
         client: Client::Ndw2(client),
         wan: "GigabitEthernet0/Vlan2".parse().unwrap(),
         client_names: false,
+        cpu_temp_file: None,
     }));
     let busy = state.lock().await;
     assert_eq!(
@@ -265,6 +266,45 @@ async fn independent_rci_requests_and_backpressure() {
     );
     assert_eq!(text.matches("keenetic_scrape_success{").count(), 6);
     assert!(!text.contains("keenetic_router_info"));
+    assert!(!text.contains("keenetic_cpu_temperature"));
     let err = state.lock().await.check().await.unwrap_err();
     assert!(err.contains("version") && !err.contains("keenetic_clients"));
+}
+
+#[test]
+fn router_cpu_requires_a_fresh_independent_sample() {
+    use std::time::SystemTime;
+
+    let path = env::temp_dir().join(format!("router-temp-{}", std::process::id()));
+    let file = fs::File::create_new(&path).unwrap();
+    let scrape = || {
+        let mut m = Metrics::default();
+        m.interfaces(&json!({"radio":{"id":"WifiMaster0","temperature":58}}));
+        m.cpu_temperature(&path);
+        m.finish()
+    };
+    let unavailable = || {
+        let text = scrape();
+        contains(&text, &["keenetic_cpu_temperature_available 0"]);
+        assert!(!text.contains("keenetic_cpu_temperature_celsius"));
+    };
+    for bad in ["", "NaN", "160000", "42.5", "43000 44000"] {
+        fs::write(&path, bad).unwrap();
+        unavailable();
+    }
+    fs::write(&path, "42500\n").unwrap();
+    contains(
+        &scrape(),
+        &[
+            "keenetic_cpu_temperature_available 1",
+            "keenetic_cpu_temperature_celsius 42.5",
+            "keenetic_interface_temperature_celsius{interface=\"WifiMaster0\"} 58",
+        ],
+    );
+    file.set_modified(SystemTime::now() - Duration::from_secs(181))
+        .unwrap();
+    unavailable();
+    drop(file);
+    fs::remove_file(&path).unwrap();
+    unavailable();
 }

@@ -27,6 +27,7 @@ struct Exporter {
     client: Client,
     wan: InterfaceId,
     client_names: bool,
+    cpu_temp_file: Option<std::path::PathBuf>,
 }
 
 impl Exporter {
@@ -90,6 +91,9 @@ impl Exporter {
         metrics.collect("internet", internet, Metrics::internet);
         metrics.collect("interfaces", interfaces, Metrics::interfaces);
         metrics.collect("version", version, Metrics::version);
+        if let Some(path) = &self.cpu_temp_file {
+            metrics.cpu_temperature(path);
+        }
         metrics
     }
 
@@ -193,6 +197,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         client,
         wan,
         client_names,
+        cpu_temp_file: env::var_os("KEENETIC_CPU_TEMP_FILE").map(Into::into),
     };
     if check {
         exporter.check().await?;

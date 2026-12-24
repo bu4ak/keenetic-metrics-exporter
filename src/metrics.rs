@@ -148,6 +148,24 @@ impl Metrics {
         );
     }
 
+    pub fn cpu_temperature(&mut self, path: &std::path::Path) {
+        let sample = read_cpu_temperature(path);
+        self.add(
+            "cpu_temperature_available",
+            "Whether the configured router CPU sensor has a fresh reading.",
+            &[],
+            u8::from(sample.is_some()),
+        );
+        if let Some(celsius) = sample {
+            self.add(
+                "cpu_temperature_celsius",
+                "Router CPU temperature in degrees Celsius.",
+                &[],
+                celsius,
+            );
+        }
+    }
+
     pub fn system(&mut self, s: &Value) -> bool {
         let seconds = uptime(&s["uptime"]);
         let cpu = number(&s["cpuload"]).and_then(|load| ratio(load, 100));
@@ -506,4 +524,24 @@ impl Metrics {
         }
         found
     }
+}
+
+// Read the timestamp and value from the same inode across atomic replacements.
+fn read_cpu_temperature(path: &std::path::Path) -> Option<f64> {
+    use std::{fs::File, io::Read, time::Duration};
+
+    let file = File::open(path).ok()?;
+    let meta = file.metadata().ok()?;
+    if !meta.is_file() || meta.modified().ok()?.elapsed().ok()? > Duration::from_secs(180) {
+        return None;
+    }
+    let mut raw = String::new();
+    file.take(33).read_to_string(&mut raw).ok()?;
+    if raw.len() > 32 {
+        return None;
+    }
+    let milli = raw.trim().parse::<i32>().ok()?;
+    (-50_000..=150_000)
+        .contains(&milli)
+        .then_some(f64::from(milli) / 1000.0)
 }
