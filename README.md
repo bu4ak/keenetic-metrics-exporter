@@ -116,6 +116,7 @@ The counters and their history are unchanged.
 | Login rejected or access denied | Try signing in as `monitoring` in a private browser window. Check web access and the password. Keep SSH disabled. |
 | Only `wan` fails or traffic looks wrong | Check the active WAN interface. For PPPoE, try `KEENETIC_WAN=PPPoE0 bash setup.sh http://192.168.1.1` on a fresh install. |
 | Empty graphs | Check the `keenetic` target in Prometheus and run `docker logs --tail 30 keenetic-metrics-exporter`. |
+| `keenetic_client_records_skipped > 0` | Check for invalid rows or multiple IPs for one MAC. An active row with traffic takes precedence over a zero duplicate. If active rows disagree on nonzero traffic, the exporter omits that MAC's counters and reports a partial scrape. |
 | Container or password file already exists | Setup preserves both. Use the manual check below to diagnose an existing installation. |
 
 <details>

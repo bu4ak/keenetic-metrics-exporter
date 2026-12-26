@@ -132,6 +132,93 @@ fn keep_valid_clients_once_and_report_a_partial_scrape() {
 }
 
 #[test]
+fn zero_duplicate_does_not_reset_client_counters() {
+    let live = json!({
+        "mac":"02:00:00:00:00:AA","ip":"192.0.2.1","active":true,
+        "rxbytes":"5000000000","txbytes":2300,"uptime":700
+    });
+    let empty = json!({
+        "mac":"02:00:00:00:00:aa","ip":"192.0.2.2","active":true,
+        "rxbytes":0,"txbytes":"0","uptime":12
+    });
+    for pair in [[&live, &empty], [&empty, &live]] {
+        let mut m = Metrics::default();
+        m.collect("clients", Some(json!({"host":pair})), Metrics::clients);
+        let out = m.finish();
+        contains(
+            &out,
+            &[
+                "keenetic_clients 1",
+                "keenetic_client_records_skipped 1",
+                r#"keenetic_scrape_success{collector="clients"} 1"#,
+                r#"keenetic_client_receive_bytes_total{mac="02:00:00:00:00:aa"} 5000000000"#,
+                r#"keenetic_client_transmit_bytes_total{mac="02:00:00:00:00:aa"} 2300"#,
+                r#"keenetic_client_uptime_seconds{mac="02:00:00:00:00:aa"} 700"#,
+            ],
+        );
+        assert_eq!(
+            out.matches("keenetic_client_receive_bytes_total{").count(),
+            1
+        );
+        assert_eq!(
+            out.matches("keenetic_client_transmit_bytes_total{").count(),
+            1
+        );
+    }
+}
+
+#[test]
+fn genuine_zero_and_one_way_traffic_survive_duplicate_records() {
+    let active = json!({"mac":"02:00:00:00:00:01","active":true,"rxbytes":0,"txbytes":0});
+    let offline = json!({"mac":"02:00:00:00:00:01","active":false,"rxbytes":5,"txbytes":7});
+    let mut sender = active.clone();
+    sender["txbytes"] = json!("11");
+    for (records, sent) in [
+        (vec![&active], 0),
+        (vec![&active, &offline], 0),
+        (vec![&sender, &active, &offline], 11),
+        (vec![&active, &sender, &sender], 11),
+    ] {
+        let mut m = Metrics::default();
+        assert!(m.clients(&json!({"host":records})));
+        contains(
+            &m.finish(),
+            &[
+                r#"keenetic_client_receive_bytes_total{mac="02:00:00:00:00:01"} 0"#,
+                &format!(
+                    r#"keenetic_client_transmit_bytes_total{{mac="02:00:00:00:00:01"}} {sent}"#
+                ),
+            ],
+        );
+    }
+}
+
+#[test]
+fn conflicting_active_counters_only_affect_their_own_mac() {
+    let mut m = Metrics::default();
+    let data = json!({"host":[
+        {"mac":"02:00:00:00:00:01","active":true,"rxbytes":123,"txbytes":8},
+        {"mac":"02:00:00:00:00:01","active":true,"rxbytes":5,"txbytes":90},
+        {"mac":"02:00:00:00:00:01","active":true,"rxbytes":0,"txbytes":0},
+        {"mac":"02:00:00:00:00:02","active":true,"rxbytes":234,"txbytes":20},
+    ]});
+    m.collect("clients", Some(data), Metrics::clients);
+    let out = m.finish();
+    contains(
+        &out,
+        &[
+            "keenetic_clients 2",
+            "keenetic_client_records_skipped 2",
+            r#"keenetic_scrape_success{collector="clients"} 0"#,
+            r#"keenetic_client_active{mac="02:00:00:00:00:01"} 1"#,
+            r#"keenetic_client_receive_bytes_total{mac="02:00:00:00:00:02"} 234"#,
+            r#"keenetic_client_transmit_bytes_total{mac="02:00:00:00:00:02"} 20"#,
+        ],
+    );
+    assert_eq!(out.matches("_bytes_total{").count(), 2);
+}
+
+#[test]
 fn memory_excludes_cache_and_never_wraps() {
     let mut m = Metrics::default();
     assert!(m.system(&json!({"cpuload":"7","uptime":"1 day, 00:01:00",

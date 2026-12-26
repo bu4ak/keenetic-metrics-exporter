@@ -177,7 +177,7 @@ KEENETIC_IMAGE=keenetic-metrics-exporter:local bash setup.sh http://192.168.1.1
 | --- | --- |
 | `up{job="keenetic"} == 0` | Prometheus не получил метрики экспортёра |
 | `keenetic_scrape_success == 0` | Ошибка RCI или неполный ответ раздела. Корректные данные других разделов сохраняются |
-| `keenetic_client_records_skipped > 0` | Экспортёр пропустил повреждённые или повторные записи клиентов |
+| `keenetic_client_records_skipped > 0` | Проверь некорректные записи и повторяющиеся MAC. Из двух активных записей экспортёр выбирает запись с трафиком, если у второй счётчики нулевые. При расхождении ненулевых показаний экспортёр пропускает счётчики этого MAC и отмечает опрос как неполный |
 | `keenetic_internet_up == 0` | Роутер сообщает об отсутствии интернета. Проверь также `keenetic_internet_check_reliable` |
 | `keenetic_client_registered == 0` | Активное устройство без регистрации |
 | `keenetic_interface_full_duplex == 0` | Порт работает в полудуплексе |

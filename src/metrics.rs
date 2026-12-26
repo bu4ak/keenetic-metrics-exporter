@@ -40,6 +40,14 @@ fn uptime(v: &Value) -> Option<u64> {
         .map(|u| u.get().as_secs())
 }
 
+fn client_counters(host: &Value) -> [Option<u64>; 2] {
+    [number(&host["rxbytes"]), number(&host["txbytes"])]
+}
+
+fn has_traffic(host: &Value) -> bool {
+    client_counters(host).into_iter().flatten().any(|n| n > 0)
+}
+
 fn ratio(used: u64, total: u64) -> Option<f64> {
     (total > 0 && used <= total).then(|| used as f64 / total as f64)
 }
@@ -288,7 +296,8 @@ impl Metrics {
         let Some(hosts) = v["host"].as_array() else {
             return false;
         };
-        let mut clients = BTreeMap::new();
+        let mut clients = BTreeMap::<_, Vec<_>>::new();
+        let mut valid = 0;
         for host in hosts {
             let Some(mac) = host["mac"]
                 .as_str()
@@ -305,9 +314,8 @@ impl Metrics {
                     active
                 }
             };
-            if active || !clients.contains_key(&mac) {
-                clients.insert(mac, (active, host));
-            }
+            clients.entry(mac).or_default().push((active, host));
+            valid += 1;
         }
         let skipped = hosts.len() - clients.len();
         self.add(
@@ -321,7 +329,22 @@ impl Metrics {
         }
         let mut count = 0;
         let mut names = BTreeMap::<String, Vec<String>>::new();
-        for (mac, (active, host)) in clients {
+        let mut complete = valid == hosts.len();
+        for (mac, records) in clients {
+            // After a reconnect RCI can return multiple active IPs for one MAC.
+            // Prefer a whole record with traffic over a zeroed duplicate in either order.
+            let &(active, host) = records
+                .iter()
+                .max_by_key(|(active, h)| {
+                    (
+                        *active,
+                        *active && has_traffic(h),
+                        *active && client_counters(h).iter().all(Option::is_some),
+                        flag(&h["registered"]) == Some(true),
+                        h["ip"].as_str(),
+                    )
+                })
+                .unwrap();
             let mac = mac.to_string();
             let labels = &[("mac", mac.as_str())];
             if active || flag(&host["registered"]) == Some(true) {
@@ -349,7 +372,15 @@ impl Metrics {
                     u8::from(registered),
                 );
             }
-            if let Some(n) = number(&host["rxbytes"]) {
+            // Two different nonempty records have no unambiguous per-MAC total.
+            // Leave a gap rather than switching sources or adding the counters.
+            let counters = client_counters(host);
+            let conflict = records.len() > 1
+                && records.iter().any(|&(online, other)| {
+                    online && has_traffic(other) && client_counters(other) != counters
+                });
+            complete &= !conflict;
+            if let Some(n) = counters[0].filter(|_| !conflict) {
                 self.add(
                     "client_receive_bytes_total",
                     "Bytes received by this client (download).",
@@ -357,7 +388,7 @@ impl Metrics {
                     n,
                 );
             }
-            if let Some(n) = number(&host["txbytes"]) {
+            if let Some(n) = counters[1].filter(|_| !conflict) {
                 self.add(
                     "client_transmit_bytes_total",
                     "Bytes sent by this client (upload).",
@@ -423,7 +454,7 @@ impl Metrics {
             }
         }
         self.add("clients", "Active network clients.", &[], count);
-        skipped == 0
+        complete
     }
 
     pub fn interfaces(&mut self, v: &Value) -> bool {
