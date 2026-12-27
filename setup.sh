@@ -12,7 +12,7 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 docker info >/dev/null || fail 'Start Docker and check your Docker access.'
 
 name=keenetic-metrics-exporter
-image=${KEENETIC_IMAGE:-ghcr.io/bu4ak/keenetic-metrics-exporter:0.1.1}
+image=${KEENETIC_IMAGE:-ghcr.io/bu4ak/keenetic-metrics-exporter:0.1.2}
 dir=$HOME/.config/$name
 file=$dir/password
 if docker container inspect "$name" >/dev/null 2>&1; then

@@ -131,7 +131,7 @@ docker run --rm --user "$(id -u):$(id -g)" --read-only --cap-drop=ALL \
   --mount "type=bind,src=$HOME/.config/keenetic-metrics-exporter/password,dst=/run/secrets/keenetic,readonly" \
   -e KEENETIC_PASSWORD_FILE=/run/secrets/keenetic \
   -e KEENETIC_URL=http://192.168.1.1 \
-  ghcr.io/bu4ak/keenetic-metrics-exporter:0.1.1 --check
+  ghcr.io/bu4ak/keenetic-metrics-exporter:0.1.2 --check
 ```
 
 `--check` reads all six sections once and exits. On success it prints `KEENETIC_AUTH=ndw4` or `KEENETIC_AUTH=ndw2`.
