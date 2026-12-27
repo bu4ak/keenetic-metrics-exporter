@@ -194,6 +194,31 @@ fn genuine_zero_and_one_way_traffic_survive_duplicate_records() {
 }
 
 #[test]
+fn a_single_zero_counter_beats_an_empty_duplicate_in_either_order() {
+    let empty = json!({"mac":"02:00:00:00:00:01","active":true,"ip":"192.0.2.1","registered":true});
+    for (field, direction) in [("rxbytes", "receive"), ("txbytes", "transmit")] {
+        let mut partial = empty.clone();
+        partial[field] = json!(0);
+        for rows in [[&partial, &empty], [&empty, &partial]] {
+            let mut m = Metrics::default();
+            assert!(m.clients(&json!({"host":rows})));
+            let out = m.finish();
+            contains(
+                &out,
+                &[
+                    "keenetic_clients 1",
+                    "keenetic_client_records_skipped 1",
+                    &format!(
+                        r#"keenetic_client_{direction}_bytes_total{{mac="02:00:00:00:00:01"}} 0"#
+                    ),
+                ],
+            );
+            assert_eq!(out.matches("_bytes_total{").count(), 1);
+        }
+    }
+}
+
+#[test]
 fn partial_duplicates_only_conflict_on_reported_counters() {
     let full = json!({"mac":"02:00:00:00:00:01","active":true,"rxbytes":123,"txbytes":8});
     for (field, value, conflict) in [

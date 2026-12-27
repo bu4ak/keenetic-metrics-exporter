@@ -339,7 +339,11 @@ impl Metrics {
                     (
                         *active,
                         *active && has_traffic(h),
-                        *active && client_counters(h).iter().all(Option::is_some),
+                        if *active {
+                            client_counters(h).into_iter().flatten().count()
+                        } else {
+                            0
+                        },
                         flag(&h["registered"]) == Some(true),
                         h["ip"].as_str(),
                     )
