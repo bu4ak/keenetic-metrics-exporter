@@ -970,14 +970,14 @@
         },
         {
           "refId": "D",
-          "expr": "8 * irate(keenetic_client_receive_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__rate_interval]) and on(mac) (keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"} == 1)",
+          "expr": "8 * irate(keenetic_client_receive_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__rate_interval]) and on(mac) (keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"} == 1) and on(mac) keenetic_client_receive_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}",
           "instant": true,
           "range": false,
           "format": "table"
         },
         {
           "refId": "E",
-          "expr": "8 * irate(keenetic_client_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__rate_interval]) and on(mac) (keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"} == 1)",
+          "expr": "8 * irate(keenetic_client_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}[$__rate_interval]) and on(mac) (keenetic_client_active{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"} == 1) and on(mac) keenetic_client_transmit_bytes_total{job=\"keenetic\",instance=\"$instance\",mac=~\"$mac\"}",
           "instant": true,
           "range": false,
           "format": "table"
@@ -1163,7 +1163,7 @@
           }
         ]
       },
-      "description": "Totals cover the selected time range. Speeds use the last two samples for online devices, typically one minute apart. A dash means insufficient data. Click a heading to sort. The bars in each column use a separate scale. Client counters may include local traffic.",
+      "description": "Totals cover the selected time range. Speeds use the last two samples for online devices and require a current counter in that direction. A dash means insufficient data. Click a heading to sort. The bars in each column use a separate scale. Client counters may include local traffic.",
       "transformations": [
         {
           "id": "joinByField",
