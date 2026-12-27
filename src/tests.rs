@@ -194,6 +194,38 @@ fn genuine_zero_and_one_way_traffic_survive_duplicate_records() {
 }
 
 #[test]
+fn partial_duplicates_only_conflict_on_reported_counters() {
+    let full = json!({"mac":"02:00:00:00:00:01","active":true,"rxbytes":123,"txbytes":8});
+    for (field, value, conflict) in [
+        ("rxbytes", 123, false),
+        ("rxbytes", 124, true),
+        ("txbytes", 8, false),
+        ("txbytes", 9, true),
+    ] {
+        let mut partial = json!({"mac":"02:00:00:00:00:01","active":true});
+        partial[field] = json!(value);
+        for rows in [[&partial, &full], [&full, &partial]] {
+            let mut m = Metrics::default();
+            m.collect("clients", Some(json!({"host":rows})), Metrics::clients);
+            let out = m.finish();
+            if conflict {
+                contains(&out, &[r#"keenetic_scrape_success{collector="clients"} 0"#]);
+                assert!(!out.contains("_bytes_total{"));
+            } else {
+                contains(
+                    &out,
+                    &[
+                        r#"keenetic_scrape_success{collector="clients"} 1"#,
+                        r#"keenetic_client_receive_bytes_total{mac="02:00:00:00:00:01"} 123"#,
+                        r#"keenetic_client_transmit_bytes_total{mac="02:00:00:00:00:01"} 8"#,
+                    ],
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn conflicting_active_counters_only_affect_their_own_mac() {
     let mut m = Metrics::default();
     let data = json!({"host":[

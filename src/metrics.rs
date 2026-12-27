@@ -372,12 +372,17 @@ impl Metrics {
                     u8::from(registered),
                 );
             }
-            // Two different nonempty records have no unambiguous per-MAC total.
-            // Leave a gap rather than switching sources or adding the counters.
+            // A partial duplicate can confirm a complete row. Missing fields
+            // don't contradict it, but never combine counters from separate rows.
             let counters = client_counters(host);
             let conflict = records.len() > 1
                 && records.iter().any(|&(online, other)| {
-                    online && has_traffic(other) && client_counters(other) != counters
+                    online
+                        && has_traffic(other)
+                        && client_counters(other)
+                            .into_iter()
+                            .zip(counters)
+                            .any(|(reported, selected)| reported.is_some() && reported != selected)
                 });
             complete &= !conflict;
             if let Some(n) = counters[0].filter(|_| !conflict) {
